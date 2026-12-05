@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Monplayer">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Monplayer</title>
+<style>
+:root{--panel:#141418;--line:#2a2a31;--txt:#ececf1;--mut:#9a9aa6;--acc:#ff7a45;--snd:#9cc8ff;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--txt);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+#app{display:flex;height:100vh;height:100dvh}
+#stage{position:relative;flex:1;min-width:0;background:#000;overflow:hidden}
+#stage.idle{cursor:none}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;touch-action:manipulation}
+#top{position:absolute;top:0;left:0;right:0;padding:calc(10px + var(--st)) calc(14px + var(--sr)) 34px calc(14px + var(--sl));background:linear-gradient(#000c,#0000);display:flex;gap:10px;align-items:baseline;transition:opacity .25s;pointer-events:none}
+#title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#counter{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+#aname{color:var(--snd);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36%;margin-left:auto}
+#bar{position:absolute;left:0;right:0;bottom:0;padding:30px calc(10px + var(--sr)) calc(6px + var(--sb)) calc(10px + var(--sl));background:linear-gradient(#0000,#000e 40%);transition:opacity .25s}
+#stage.idle #top,#stage.idle #bar{opacity:0;pointer-events:none}
+#seek{position:relative;height:30px;cursor:pointer;touch-action:none;margin:0 6px}
+#seek .track,#seek .buf,#seek .prog{position:absolute;left:0;top:13px;height:4px;border-radius:2px}
+#seek .track{right:0;background:#ffffff2e}#seek .buf{width:0;background:#ffffff47}#seek .prog{width:0;background:var(--acc)}
+#seek .knob{position:absolute;top:8px;left:0;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#fff}
+#tip{position:absolute;bottom:30px;transform:translateX(-50%);background:#000e;border:1px solid var(--line);padding:3px 7px;border-radius:5px;font-size:13px;font-variant-numeric:tabular-nums;display:none;pointer-events:none;white-space:nowrap}
+#seek.drag #tip{display:block}
+@media(hover:hover){#seek:hover #tip{display:block}}
+.row{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.grp{display:flex;align-items:center;gap:2px}
+.sp{flex:1}
+#rowC{justify-content:center;column-gap:18px}
+button{background:none;border:0;color:var(--txt);font:inherit;border-radius:10px;cursor:pointer;line-height:1;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 8px}
+button:active{background:#ffffff22}
+@media(hover:hover){button:hover{background:#ffffff1a}}
+button svg{width:24px;height:24px;fill:currentColor}
+button.big svg{width:34px;height:34px}
+button.txt{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+button.snd{color:var(--snd)}button.snd.off{color:var(--mut);text-decoration:line-through}
+#time{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;white-space:nowrap;padding:0 6px}
+input[type=range]{accent-color:var(--acc);width:86px;height:44px;margin:0 4px}
+@media(max-width:420px){input[type=range]{width:64px}#goto{width:72px}}
+#avol{accent-color:var(--snd)}
+#goto{width:88px;height:36px;background:#ffffff14;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:0 8px;font:inherit;font-size:16px;font-variant-numeric:tabular-nums;-webkit-user-select:text;user-select:text}
+#goto.err{border-color:#e5484d}
+#toast{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);background:#000c;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:82%;font-variant-numeric:tabular-nums;z-index:6}
+#toast.on{opacity:1}
+#bigplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:86px;height:86px;border-radius:50%;background:#000a;display:none}
+#bigplay svg{width:42px;height:42px}
+#stage.paused #bigplay{display:inline-flex}
+.ovl{position:absolute;inset:0;z-index:5;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(24px + var(--st)) calc(20px + var(--sr)) calc(24px + var(--sb)) calc(20px + var(--sl));text-align:center;overflow:auto;-webkit-user-select:text;user-select:text}
+.ovl[hidden]{display:none}
+.ovl h1{margin:0;font-size:26px}
+.ovl p{margin:0;color:var(--mut);max-width:520px}
+.ovl .btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.btn{font-size:17px;padding:0 22px;min-height:52px;border-radius:999px;border:1px solid var(--line);flex-direction:column;gap:3px;text-decoration:none;color:var(--txt);display:inline-flex;align-items:center;justify-content:center}
+.btn.main{background:var(--acc);color:#111;font-weight:700;border-color:var(--acc)}
+.btn[disabled]{opacity:.5}
+.btn small{font-size:12px;font-weight:500;opacity:.75;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovl input.f{width:min(420px,92%);height:50px;font-size:16px;background:#ffffff12;border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:0 12px;text-align:center}
+.step{color:var(--mut);max-width:520px}
+.msg{min-height:1.4em}.msg.err{color:#ff8f8f}
+.ovl label{display:flex;gap:8px;align-items:center;color:var(--txt)}
+.ovl input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+#side{width:min(360px,100%);background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding-top:var(--st);padding-bottom:var(--sb);padding-right:var(--sr)}
+#side.hide{display:none}
+@media(max-width:760px){#side{position:absolute;right:0;top:0;bottom:0;z-index:4}}
+#side header{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+#q{flex:1;height:40px;background:#ffffff10;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:0 10px;font:inherit;font-size:16px;-webkit-user-select:text;user-select:text}
+#list{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
+#list li{padding:11px 12px;display:flex;gap:8px;font-size:13px;color:#cfcfd6;border-bottom:1px solid #ffffff0a;cursor:pointer}
+#list li.cur{background:#ff7a4526;color:#fff}
+#list li .n{color:var(--mut);min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
+#list li .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#list li.bad{opacity:.4;text-decoration:line-through}
+#flist{list-style:none;margin:0;padding:0;width:min(480px,100%);text-align:left;max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch}
+#flist li{padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+#flist li:last-child{border-bottom:0}
+#crumb{color:var(--txt);font-weight:600;word-break:break-all}
+#help table{border-collapse:collapse;text-align:left;font-size:14px}
+#help td{padding:5px 10px;border-bottom:1px solid #ffffff12;vertical-align:top}
+#help td:first-child{text-align:right;white-space:nowrap;color:var(--txt)}
+kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff38;border-bottom-width:2px;border-radius:5px;font:12px ui-monospace,Menlo,monospace;color:#fff;text-align:center}
+.wide{display:contents}
+@media(max-width:600px){.wide{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage" class="paused">
+    <video id="v" playsinline webkit-playsinline preload="auto"></video>
+    <div id="top"><span id="title"></span><span id="counter"></span><span id="aname"></span></div>
+    <button id="bigplay" aria-label="Lecture"></button>
+    <div id="toast"></div>
+    <div id="bar">
+      <div id="seek"><div class="track"></div><div class="buf"></div><div class="prog"></div><div class="knob"></div><div id="tip">0:00</div></div>
+      <div class="row" id="rowB">
+        <span id="time">0:00 / 0:00</span>
+        <input id="goto" placeholder="aller à…" inputmode="decimal" autocomplete="off" title="Ex. 12:30 (ou 12,30), 1:02:00, 90, 50 % — puis Entrée">
+        <span class="sp"></span>
+        <span class="wide"><button class="txt" id="bRate" title="Vitesse">1×</button></span>
+        <button id="bMute" title="Couper / remettre le son (M)"></button>
+        <input id="vol" type="range" min="0" max="1" step="0.01" value="0.5" title="Volume général : vidéo + sons">
+        <input id="avol" type="range" min="0" max="1" step="0.01" value="1" title="Volume des sons">
+        <button id="bFs" title="Plein écran (F)"></button>
+        <button id="bList" title="Liste (L)"></button>
+        <button id="bSet" title="Réglages"></button>
+      </div>
+      <div class="row" id="rowC">
+        <div class="grp">
+          <button id="bPrev" title="Vidéo précédente (P)"></button>
+          <button class="txt" id="bBack" title="−10 s (←)">−10</button>
+          <button class="big" id="bPlay" title="Lecture / pause (Espace)"></button>
+          <button class="txt" id="bFwd" title="+10 s (→)">+10</button>
+          <button id="bNext" title="Vidéo suivante (N)"></button>
+        </div>
+        <div class="grp" id="sndGrp">
+          <button class="snd" id="bAPrev" title="Son précédent (A)"></button>
+          <button class="snd txt" id="bSound" title="Pause / reprise des sons, la vidéo continue (S)">♪ Pause son</button>
+          <button class="snd" id="bANext" title="Son suivant (Z)"></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="connect" class="ovl" hidden>
+      <h1>Monplayer</h1>
+      <p>Connecte ton Dropbox — une seule fois sur cet appareil.</p>
+      <a id="authLink" class="btn main" target="_blank" rel="noopener">1 · Ouvrir Dropbox et autoriser</a>
+      <p class="step">Dropbox affiche ensuite un code : copie-le, puis reviens ici.</p>
+      <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
+      <p class="msg" id="connectMsg"></p>
+    </div>
+
+    <div id="loading" class="ovl" hidden><h1>Monplayer</h1><p id="loadingMsg">Lecture du dossier Dropbox…</p></div>
+
+    <div id="folders" class="ovl" hidden>
+      <h1>Dossier des vidéos</h1>
+      <p class="msg" id="folderMsg"></p>
+      <div id="crumb"></div>
+      <ul id="flist"></ul>
+      <div class="btns"><button class="btn main" id="fPick">Choisir ce dossier</button><button class="btn" id="fCancel">Annuler</button></div>
+    </div>
+
+    <div id="start" class="ovl" hidden></div>
+
+    <div id="settings" class="ovl" hidden>
+      <h1>Réglages</h1>
+      <p>Dossier : <span id="sFolder" style="color:var(--txt)"></span></p>
+      <p id="sStats"></p>
+      <label><input type="checkbox" id="sub"> Inclure les sous-dossiers</label>
+      <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
+      <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
+      <button class="btn main" id="sClose">Fermer</button>
+    </div>
+
+    <div id="help" class="ovl" hidden>
+      <h1>Gestes et raccourcis</h1>
+      <table>
+        <tr><td>Toucher la vidéo</td><td>Afficher / masquer les commandes</td></tr>
+        <tr><td>Double-toucher à gauche / à droite</td><td>−10 s / +10 s (au centre : lecture / pause)</td></tr>
+        <tr><td>Glisser sur la barre</td><td>Aller à un endroit précis (ou champ « aller à »)</td></tr>
+        <tr><td><kbd>Espace</kbd></td><td>Lecture / pause</td></tr>
+        <tr><td><kbd>N</kbd> / <kbd>P</kbd></td><td>Vidéo suivante / précédente</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd> (<kbd>⇧</kbd> : 60 s)</td><td>−10 s / +10 s</td></tr>
+        <tr><td><kbd>0</kbd> … <kbd>9</kbd></td><td>Aller à 0 % … 90 %</td></tr>
+        <tr><td><kbd>S</kbd> · <kbd>A</kbd> / <kbd>Z</kbd></td><td>Pause son · son précédent / suivant</td></tr>
+        <tr><td><kbd>M</kbd> · <kbd>F</kbd> · <kbd>L</kbd> · <kbd>R</kbd></td><td>Muet · plein écran · liste · re-mélanger</td></tr>
+      </table>
+      <p>Sur iPhone et iPad, le volume de la vidéo se règle avec les boutons de l’appareil ; le curseur bleu dose les sons.</p>
+      <button class="btn main" id="hClose">Fermer</button>
+    </div>
+  </div>
+  <aside id="side" class="hide">
+    <header><input id="q" type="search" placeholder="Filtrer…" autocomplete="off" spellcheck="false"><button id="sideClose" title="Fermer la liste">✕</button></header>
+    <ul id="list"></ul>
+  </aside>
+</div>
+<script>
+{
+'use strict';
+// ---------- Réglages de l'app ----------
+const APP_KEY = 'dbjxary3krm5okt';               // clé publique de l'app Dropbox (pas un secret)
+const DEFAULT_FOLDER = '/_Px/docus/_sumofthebest';
+const AUDIO_DIR = '__audio';                       // sous-dossier des sons joués en parallèle
+const SOUND_GAP_MS = 2000;                         // silence entre deux sons
+const START_VOLUME = 0.5;
+const VEXT = /\.(mp4|m4v|mov|mkv|webm|avi)$/i;
+const AEXT = /\.(m4a|mp3|wav|aac|ogg|oga|caf|flac)$/i;
+const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+const K = { auth: 'mp.auth', pkce: 'mp.pkce', folder: 'mp.folder', cache: 'mp.cache', state: 'mp.state' };
+
+const $ = s => document.querySelector(s);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const v = $('#v'), stage = $('#stage'), seek = $('#seek'), side = $('#side'), list = $('#list'), goto = $('#goto'), vol = $('#vol'), avol = $('#avol');
+const prog = seek.querySelector('.prog'), buf = seek.querySelector('.buf'), knob = seek.querySelector('.knob'), tip = $('#tip');
+const OVLS = ['#connect', '#loading', '#folders', '#start', '#settings', '#help'];
+function show(id) { for (const o of OVLS) $(o).hidden = (o !== id); }
+
+const ICON = {
+  play: '<path d="M8 5v14l11-7z"/>', pause: '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
+  prev: '<path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/>', next: '<path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/>',
+  vol: '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/>',
+  mute: '<path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 9l5 6m0-6-5 6" stroke="currentColor" stroke-width="2" fill="none"/>',
+  list: '<path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/>',
+  fs: '<path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>',
+  set: '<path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.9c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z"/>'
+};
+const ico = (sel, name) => { $(sel).innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + '</svg>'; };
+
+const fmt = t => { if (!isFinite(t) || t < 0) t = 0; t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+const fmtRate = r => (Math.round(r * 100) / 100) + '×';
+const nameOf = p => p.split('/').pop().replace(/\.[^.]+$/, '');
+let toastT = 0;
+function toast(msg, ms) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 1300); }
+
+// ---------- Dropbox : connexion (PKCE, code à coller) ----------
+let auth = store.get(K.auth); // { refresh, access, exp }
+const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function pkcePair() {
+  let p = store.get(K.pkce);
+  if (p && p.verifier && p.challenge) return p;
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  p = { verifier, challenge: b64url(new Uint8Array(d)) };
+  store.set(K.pkce, p);
+  return p;
+}
+async function exchangeCode(code) {
+  const p = store.get(K.pkce);
+  if (!p) throw new Error('Refais l’étape 1 (Ouvrir Dropbox).');
+  let r;
+  try { r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: code.trim(), client_id: APP_KEY, code_verifier: p.verifier }) }); }
+  catch (e) { throw new Error('Pas de connexion Internet.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.refresh_token) throw new Error(j.error === 'invalid_grant' ? 'Code invalide ou expiré : refais l’étape 1.' : (j.error_description || j.error || ('Erreur ' + r.status)));
+  auth = { refresh: j.refresh_token, access: j.access_token, exp: Date.now() + (j.expires_in || 14400) * 1000 };
+  store.set(K.auth, auth); store.del(K.pkce);
+}
+const authErr = () => { const e = new Error('Connexion Dropbox nécessaire'); e.auth = true; return e; };
+let tokenP = null;
+function token(force) {
+  if (!auth) return Promise.reject(authErr());
+  if (!force && auth.access && auth.exp > Date.now() + 60000) return Promise.resolve(auth.access);
+  if (!tokenP) tokenP = (async () => {
+    let r;
+    try { r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: auth.refresh, client_id: APP_KEY }) }); }
+    catch (e) { throw new Error('Pas de connexion Internet'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { if (r.status === 400 || r.status === 401) { logout(true); throw authErr(); } throw new Error('Dropbox : ' + (j.error_description || r.status)); }
+    auth.access = j.access_token; auth.exp = Date.now() + (j.expires_in || 14400) * 1000; store.set(K.auth, auth);
+    return auth.access;
+  })().finally(() => { tokenP = null; });
+  return tokenP;
+}
+async function dbx(ep, body) {
+  let force = false;
+  for (let i = 0; i < 4; i++) {
+    const t = await token(force);
+    let r;
+    try { r = await fetch('https://api.dropboxapi.com/2/' + ep, { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('Pas de connexion Internet'); }
+    if (r.status === 401) { force = true; continue; }
+    if (r.status === 429) { await sleep((+r.headers.get('Retry-After') || 2) * 1000); continue; }
+    if (!r.ok) { let m = 'erreur ' + r.status; try { m = (await r.json()).error_summary || m; } catch (e) {} const err = new Error(m); err.status = r.status; throw err; }
+    return r.json();
+  }
+  throw new Error('Dropbox ne répond pas');
+}
+const asciiJson = o => JSON.stringify(o).replace(/[\u007f-￿]/g, c => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4));
+async function dbxDownload(path) {
+  let force = false;
+  for (let i = 0; i < 4; i++) {
+    const t = await token(force);
+    let r;
+    try { r = await fetch('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Dropbox-API-Arg': asciiJson({ path }) } }); }
+    catch (e) { throw new Error('Pas de connexion Internet'); }
+    if (r.status === 401) { force = true; continue; }
+    if (r.status === 429) { await sleep(2000); continue; }
+    if (!r.ok) throw new Error('téléchargement ' + r.status);
+    return r.arrayBuffer();
+  }
+  throw new Error('Dropbox ne répond pas');
+}
+function logout(expired) {
+  auth = null; store.del(K.auth); store.del(K.pkce);
+  if (started) { v.pause(); aSync(); }
+  started = false;
+  showConnect(expired ? 'Ta connexion Dropbox a expiré : reconnecte-toi.' : '');
+}
+
+// ---------- Écran de connexion ----------
+async function showConnect(msg) {
+  show('#connect');
+  const m = $('#connectMsg'); m.textContent = msg || ''; m.className = 'msg' + (msg ? ' err' : '');
+  const a = $('#authLink'); a.removeAttribute('href');
+  try {
+    const p = await pkcePair();
+    a.href = 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({ client_id: APP_KEY, response_type: 'code', code_challenge: p.challenge, code_challenge_method: 'S256', token_access_type: 'offline' });
+  } catch (e) { m.textContent = 'Ce navigateur ne permet pas la connexion sécurisée (ouvre la page en https).'; m.className = 'msg err'; }
+}
+$('#codePaste').onclick = async () => { try { const t = await navigator.clipboard.readText(); if (t) $('#code').value = t.trim(); } catch (e) { toast('Colle le code avec un appui long dans le champ', 2500); } };
+$('#codeOk').onclick = async () => {
+  const code = $('#code').value.trim(), m = $('#connectMsg');
+  if (!code) { m.textContent = 'Colle d’abord le code donné par Dropbox.'; m.className = 'msg err'; return; }
+  $('#codeOk').disabled = true; m.textContent = 'Connexion…'; m.className = 'msg';
+  try { await exchangeCode(code); $('#code').value = ''; await openFolder(folder); }
+  catch (e) { m.textContent = e.message; m.className = 'msg err'; }
+  finally { $('#codeOk').disabled = false; }
+};
+$('#code').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('#codeOk').click(); });
+
+// ---------- Contenu du dossier ----------
+let folder = store.get(K.folder) || DEFAULT_FOLDER;
+let ALL = [], AUDIO = [];
+async function scan(path, onCount) {
+  let res = await dbx('files/list_folder', { path, recursive: true, limit: 2000 });
+  let ents = res.entries.slice();
+  onCount && onCount(ents.length);
+  while (res.has_more) { res = await dbx('files/list_folder/continue', { cursor: res.cursor }); ents = ents.concat(res.entries); onCount && onCount(ents.length); }
+  const depth = path ? path.split('/').length : 1;
+  const vids = [], snds = [];
+  for (const e of ents) {
+    if (e['.tag'] !== 'file') continue;
+    const parts = e.path_display.split('/').slice(depth);
+    if (!parts.length || parts.some(s => s.startsWith('.'))) continue;
+    const rel = parts.join('/');
+    if (parts[0] === AUDIO_DIR) { if (parts.length === 2 && AEXT.test(e.name)) snds.push({ p: rel, id: e.id, s: e.size }); continue; }
+    if (VEXT.test(e.name)) vids.push({ p: rel, id: e.id, s: e.size, h: e.content_hash || '', d: parts.length > 1 ? parts[0] : '' });
+  }
+  const byName = (a, b) => a.p.localeCompare(b.p);
+  vids.sort(byName); snds.sort(byName);
+  return { folder: path, at: Date.now(), vids, snds };
+}
+function useData(data) {
+  ALL = data.vids; AUDIO = data.snds;
+  store.set(K.cache, data);
+  bad.clear(); buildPool(); newOrder(); aShuffle();
+  $('#sndGrp').style.display = AUDIO.length ? '' : 'none';
+  avol.style.display = AUDIO.length ? '' : 'none';
+}
+async function openFolder(path) {
+  folder = path; store.set(K.folder, path);
+  const cache = store.get(K.cache);
+  if (cache && cache.folder === path && cache.vids) {
+    useData(cache); showStart();
+    refreshSilently(path, cache);
+    return;
+  }
+  show('#loading'); $('#loadingMsg').textContent = 'Lecture du dossier Dropbox…';
+  try {
+    const data = await scan(path, n => { $('#loadingMsg').textContent = 'Lecture du dossier Dropbox… ' + n + ' éléments'; });
+    useData(data); showStart();
+  } catch (e) {
+    if (e.auth) return;
+    if (e.status === 409) { browse(''); folderMsg('Dossier introuvable : ' + path + '. Choisis le dossier des vidéos.'); return; }
+    show('#loading'); $('#loadingMsg').textContent = 'Impossible de lire le dossier : ' + e.message;
+    setTimeout(() => openFolder(path), 5000);
+  }
+}
+async function refreshSilently(path, old) {
+  try {
+    const data = await scan(path);
+    const sig = d => d.vids.map(x => x.id).join() + '|' + d.snds.map(x => x.id).join();
+    if (sig(data) === sig(old)) { store.set(K.cache, data); return; }
+    if (!started) { useData(data); showStart(); toast('Liste mise à jour', 1500); }
+    else { store.set(K.cache, data); toast('Nouveaux fichiers trouvés : ils seront pris en compte à la prochaine ouverture', 3000); }
+  } catch (e) {}
+}
+
+// ---------- Choix du dossier ----------
+let browsePath = '';
+const folderMsg = t => { const m = $('#folderMsg'); m.textContent = t || ''; m.className = 'msg' + (t ? ' err' : ''); };
+async function browse(path) {
+  browsePath = path; show('#folders'); folderMsg('');
+  $('#crumb').textContent = path || 'Dropbox (racine)';
+  const ul = $('#flist'); ul.innerHTML = '<li>Chargement…</li>';
+  try {
+    let res = await dbx('files/list_folder', { path, recursive: false, limit: 2000 });
+    let ents = res.entries.slice();
+    while (res.has_more) { res = await dbx('files/list_folder/continue', { cursor: res.cursor }); ents = ents.concat(res.entries); }
+    const dirs = ents.filter(e => e['.tag'] === 'folder').sort((a, b) => a.name.localeCompare(b.name));
+    const nv = ents.filter(e => e['.tag'] === 'file' && VEXT.test(e.name)).length;
+    ul.innerHTML = '';
+    const add = (label, fn) => { const li = document.createElement('li'); li.textContent = label; li.onclick = fn; ul.appendChild(li); };
+    if (path) add('⬆︎  Dossier parent', () => browse(path.split('/').slice(0, -1).join('/')));
+    for (const d of dirs) add('📁  ' + d.name, () => browse(d.path_display));
+    $('#crumb').textContent = (path || 'Dropbox (racine)') + (nv ? ' — ' + nv + ' vidéo' + (nv > 1 ? 's' : '') + ' ici' : '');
+  } catch (e) { if (!e.auth) { ul.innerHTML = ''; folderMsg('Erreur : ' + e.message); } }
+}
+$('#fPick').onclick = () => { store.del(K.cache); openFolder(browsePath); };
+$('#fCancel').onclick = () => { if (ALL.length) { started ? show(null) : showStart(); } else openFolder(folder); };
+
+// ---------- Liste de lecture ----------
+const opts = { sub: false };
+let items = [], order = [], pos = 0, dupes = 0;
+const bad = new Set();
+const cur = () => items[order[pos]];
+function dedupe(arr) { // même empreinte Dropbox (ou même taille) = même fichier ; on garde le nom le plus « propre »
+  const groups = new Map(); let u = 0;
+  for (const x of arr) { const k = x.h ? 'h' + x.h : (x.s > 0 ? 's' + x.s : 'u' + (u++)); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+  const score = x => (x.d ? 2 : 0) + (/copie|\(\d+\)/i.test(x.p.split('/').pop()) ? 1 : 0);
+  const out = [];
+  for (const g of groups.values()) { g.sort((a, b) => score(a) - score(b) || a.p.length - b.p.length); out.push(g[0]); }
+  return out;
+}
+function buildPool() {
+  const base = ALL.filter(x => opts.sub || !x.d);
+  const uniq = dedupe(base);
+  dupes = base.length - uniq.length;
+  items = uniq.map(x => Object.assign({}, x, { name: nameOf(x.p) }));
+}
+function shuffled(n) { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function newOrder(keepPath) {
+  order = shuffled(items.length); pos = 0;
+  if (keepPath) { const k = items.findIndex(x => x.p === keepPath); if (k >= 0) { order.splice(order.indexOf(k), 1); order.unshift(k); } }
+  renderList();
+}
+function restoreOrder(paths, p) {
+  const idx = new Map(items.map((x, i) => [x.p, i])), seen = new Set();
+  order = [];
+  for (const q of paths || []) { const i = idx.get(q); if (i !== undefined && !seen.has(i)) { order.push(i); seen.add(i); } }
+  order.push(...shuffled(items.length).filter(i => !seen.has(i)));
+  pos = Math.max(0, order.findIndex(i => items[i].p === (paths || [])[p]));
+  renderList();
+}
+function renderList() {
+  const q = $('#q').value.trim().toLowerCase(), frag = document.createDocumentFragment();
+  order.forEach((i, k) => {
+    const it = items[i];
+    if (q && !it.p.toLowerCase().includes(q)) return;
+    const li = document.createElement('li');
+    li.dataset.k = k; li.title = it.p;
+    if (bad.has(it.p)) li.className = 'bad';
+    li.innerHTML = '<span class="n"></span><span class="t"></span>';
+    li.firstChild.textContent = k + 1;
+    li.lastChild.textContent = (it.d ? it.d + ' / ' : '') + it.name;
+    frag.appendChild(li);
+  });
+  list.replaceChildren(frag);
+  markCur();
+}
+function markCur() {
+  for (const li of list.querySelectorAll('li.cur')) li.classList.remove('cur');
+  const li = list.querySelector('li[data-k="' + pos + '"]');
+  if (li) { li.classList.add('cur'); if (!side.classList.contains('hide')) li.scrollIntoView({ block: 'nearest' }); }
+}
+function markBad(p) { for (const li of list.children) if (li.title === p) li.classList.add('bad'); }
+const statsText = () => items.length + ' vidéo' + (items.length > 1 ? 's' : '') + (dupes ? ' · ' + dupes + ' doublon' + (dupes > 1 ? 's' : '') + ' ignoré' + (dupes > 1 ? 's' : '') : '') + (AUDIO.length ? ' · ' + AUDIO.length + ' sons' : '') + (bad.size ? ' · ' + bad.size + ' illisible' + (bad.size > 1 ? 's' : '') : '');
+
+// ---------- Lecture vidéo (liens temporaires Dropbox, 4 h) ----------
+let started = false, pendingSeek = 0, dir = 1, errRun = 0, slowT = 0, seq = 0, retried = false, lastT = 0, loadingSrc = false, dragging = false, lastSave = 0;
+let rate = 1;
+const links = new Map();
+const cachedLink = it => { const c = links.get(it.id); return c && c.exp > Date.now() + 5 * 60e3 ? c.url : null; };
+async function linkFor(it, force) {
+  if (!force) { const u = cachedLink(it); if (u) return u; }
+  const j = await dbx('files/get_temporary_link', { path: it.id });
+  links.set(it.id, { url: j.link, exp: Date.now() + 3.5 * 3600e3 });
+  return j.link;
+}
+function play(i, t) {
+  if (!order.length) return;
+  if (i >= order.length) { newOrder(); i = 0; toast('Nouveau tour — re-mélangé'); }
+  if (i < 0) i = order.length - 1;
+  pos = i;
+  const it = cur(), my = ++seq;
+  clearTimeout(slowT);
+  $('#title').textContent = it.name;
+  $('#counter').textContent = (pos + 1) + ' / ' + order.length;
+  document.title = it.name;
+  if ('mediaSession' in navigator && window.MediaMetadata) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: it.name, artist: 'Monplayer' }); } catch (e) {} }
+  markCur(); save();
+  const url = cachedLink(it);
+  if (url) { load(url, t); return; }
+  loadingSrc = true; toast('Chargement…', 1500);
+  linkFor(it).then(u => { if (my === seq) load(u, t); }).catch(e => {
+    if (my !== seq) return;
+    if (e.auth) return;
+    fail(it, 'Lien Dropbox impossible (' + e.message + ')');
+  });
+}
+function load(url, t) {
+  retried = false; pendingSeek = t || 0; loadingSrc = true;
+  v.src = url;
+  v.defaultPlaybackRate = rate; v.playbackRate = rate;
+  const p = v.play();
+  if (p && p.catch) p.catch(err => { if (err && err.name === 'NotAllowedError') { stage.classList.add('paused'); toast('Touche ▶ pour lancer la lecture', 2500); } });
+  slowT = setTimeout(() => { if (v.readyState < 3 && !v.error) toast('Chargement depuis Dropbox…', 2500); }, 3000);
+  prefetchAround();
+}
+function prefetchAround() {
+  for (const k of [pos + 1, pos - 1]) { if (k < 0 || k >= order.length) continue; const it = items[order[k]]; if (!cachedLink(it)) linkFor(it).catch(() => {}); }
+}
+function fail(it, msg) {
+  bad.add(it.p); markBad(it.p); errRun++; clearTimeout(slowT);
+  if (errRun >= order.length) { toast('Aucune vidéo lisible', 4000); return; }
+  toast(msg || 'Vidéo illisible — on passe', 1600);
+  setTimeout(() => play(pos + dir), 800);
+}
+const next = () => { dir = 1; play(pos + 1); };
+const prev = () => { dir = -1; play(pos - 1); };
+function togglePlay() { if (!started) return; if (v.paused) { unlockAudio(); const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); aSync(); }
+function seekTo(t, fast) {
+  if (!v.duration) { pendingSeek = Math.max(0, t); return; }
+  t = Math.max(0, Math.min(v.duration - 0.05, t));
+  if (fast && v.fastSeek) v.fastSeek(t); else v.currentTime = t;
+  if (!dragging) drawProg();
+  return t;
+}
+function skip(s) { const t = seekTo((v.currentTime || 0) + s); toast((s > 0 ? '+' : '−') + Math.abs(s) + ' s  →  ' + fmt(t), 700); }
+function frame(d) { v.pause(); seekTo((v.currentTime || 0) + d / 30); }
+function setRate(r) { rate = r; v.defaultPlaybackRate = r; v.playbackRate = r; toast('Vitesse ' + fmtRate(r), 700); save(); }
+function stepRate(d) { let i = RATES.findIndex(x => x >= rate - 1e-6); if (i < 0) i = RATES.length - 1; setRate(RATES[Math.min(RATES.length - 1, Math.max(0, i + d))]); }
+function reshuffle() { const keep = cur() && cur().p; newOrder(keep); $('#counter').textContent = (pos + 1) + ' / ' + order.length; toast('Re-mélangé'); save(); }
+
+v.addEventListener('loadedmetadata', () => { if (pendingSeek > 0 && pendingSeek < v.duration - 2) v.currentTime = pendingSeek; pendingSeek = 0; v.playbackRate = rate; drawProg(); });
+v.addEventListener('playing', () => { errRun = 0; clearTimeout(slowT); loadingSrc = false; aSync(); });
+v.addEventListener('pause', () => { if (!loadingSrc && !v.ended) aSync(); });
+v.addEventListener('play', aSync);
+v.addEventListener('ended', next);
+v.addEventListener('error', () => {
+  const it = cur(); if (!it || !v.getAttribute('src')) return;
+  const my = seq;
+  if (!retried && !/\.mkv$/i.test(it.p)) { // lien expiré ou coupure : nouveau lien, reprise au même endroit
+    retried = true; const t = lastT;
+    linkFor(it, true).then(u => { if (my !== seq) return; pendingSeek = t; v.src = u; const p = v.play(); if (p && p.catch) p.catch(() => {}); }).catch(() => { if (my === seq) fail(it); });
+    return;
+  }
+  fail(it, 'Format non lisible sur cet appareil — on passe');
+});
+const syncPlay = () => { ico('#bPlay', v.paused ? 'play' : 'pause'); stage.classList.toggle('paused', started && v.paused && !loadingSrc); if (v.paused) stage.classList.remove('idle'); else wake(); };
+v.addEventListener('play', syncPlay); v.addEventListener('pause', syncPlay); v.addEventListener('playing', syncPlay);
+v.addEventListener('timeupdate', () => { if (v.currentTime > 0) lastT = v.currentTime; if (!dragging) drawProg(); if (Date.now() - lastSave > 4000) save(); });
+v.addEventListener('progress', drawBuf);
+v.addEventListener('durationchange', drawProg);
+v.addEventListener('ratechange', () => { $('#bRate').textContent = fmtRate(v.playbackRate); });
+v.addEventListener('volumechange', syncVol);
+function drawProg() {
+  const d = v.duration || 0, t = v.currentTime || 0, p = d ? t / d * 100 : 0;
+  prog.style.width = p + '%'; knob.style.left = p + '%';
+  $('#time').textContent = fmt(t) + ' / ' + fmt(d);
+  drawBuf();
+}
+function drawBuf() {
+  const d = v.duration || 0; if (!d) { buf.style.width = 0; return; }
+  let e = 0; for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5) e = Math.max(e, v.buffered.end(i));
+  buf.style.width = (e / d * 100) + '%';
+}
+
+// ---------- Sons en parallèle (Web Audio : se mélange à la vidéo, y compris sur iPhone) ----------
+let actx = null, gainNode = null, aSrc = null, aBuf = null, aStartedAt = 0, aOffset = 0, aPlaying = false;
+let aOrder = [], aPos = -1, aGapT = 0, aPendingNext = false, aErr = 0, aLoadSeq = 0, aRel = 1, soundOff = false;
+const bufCache = new Map();
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iOS : sons audibles même en mode silencieux
+function ensureCtx() {
+  if (actx) return actx;
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+  actx = new C(); gainNode = actx.createGain(); gainNode.connect(actx.destination); applySoundVol();
+  return actx;
+}
+function unlockAudio() { // à appeler pendant un geste (toucher / clic)
+  const c = ensureCtx(); if (!c) return;
+  if (c.state !== 'running') c.resume().catch(() => {});
+  try { const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {}
+}
+const decode = ab => new Promise((res, rej) => { try { const r = actx.decodeAudioData(ab, res, rej); if (r && r.then) r.then(res, rej); } catch (e) { rej(e); } });
+function getBuf(x) {
+  if (!bufCache.has(x.id)) {
+    const p = dbxDownload(x.id).then(decode);
+    p.catch(() => bufCache.delete(x.id));
+    bufCache.set(x.id, p);
+    while (bufCache.size > 8) bufCache.delete(bufCache.keys().next().value); // mémoire limitée sur iPhone
+  }
+  return bufCache.get(x.id);
+}
+const aShouldPlay = () => started && !soundOff && (!v.paused || loadingSrc);
+function aShuffle() { aOrder = shuffled(AUDIO.length); aPos = -1; }
+function aStop() { if (aSrc) { aSrc.onended = null; try { aSrc.stop(); } catch (e) {} try { aSrc.disconnect(); } catch (e) {} aSrc = null; } aPlaying = false; }
+function aStartBuf(offset) {
+  aStop();
+  if (actx.state !== 'running') actx.resume().catch(() => {});
+  const s = actx.createBufferSource(); s.buffer = aBuf; s.connect(gainNode);
+  s.onended = () => { if (aSrc !== s) return; aSrc = null; aPlaying = false; aOffset = 0; aEnded(); };
+  s.start(0, offset || 0);
+  aSrc = s; aStartedAt = actx.currentTime - (offset || 0); aPlaying = true;
+}
+function aPauseNow() { if (aPlaying && aSrc) { aOffset = Math.min(aBuf ? aBuf.duration : 0, actx.currentTime - aStartedAt); aStop(); } }
+function aEnded() { aErr = 0; if (aShouldPlay()) aGapT = setTimeout(() => { aGapT = 0; aNext(); }, SOUND_GAP_MS); else aPendingNext = true; }
+function prefetchSound() { if (aOrder.length > 1) { const k = aOrder[(aPos + 1) % aOrder.length]; if (AUDIO[k]) getBuf(AUDIO[k]).catch(() => {}); } }
+async function aLoadAndPlay(x) {
+  const my = ++aLoadSeq; aStop(); aBuf = null; aOffset = 0;
+  $('#aname').textContent = '♪ ' + nameOf(x.p);
+  try {
+    const b = await getBuf(x);
+    if (my !== aLoadSeq) return;
+    aBuf = b; aErr = 0;
+    if (aShouldPlay()) aStartBuf(0);
+    prefetchSound();
+  } catch (e) {
+    if (my !== aLoadSeq || e.auth) return;
+    if (++aErr >= AUDIO.length) { $('#aname').textContent = '♪ aucun son lisible'; return; }
+    setTimeout(() => { if (my === aLoadSeq) { if (aShouldPlay()) aNext(); else aPendingNext = true; } }, 500);
+  }
+}
+function aNext() {
+  clearTimeout(aGapT); aGapT = 0; aPendingNext = false;
+  if (!AUDIO.length || !ensureCtx()) return;
+  aPos++; if (aPos >= aOrder.length) { aShuffle(); aPos = 0; }
+  aLoadAndPlay(AUDIO[aOrder[aPos]]);
+}
+function aSkip(d) {
+  if (!AUDIO.length) return;
+  unlockAudio();
+  if (d < 0) { if (aPos <= 0) aPos = aOrder.length; aPos -= 2; }
+  aNext();
+  toast((d < 0 ? 'Son précédent' : 'Son suivant') + (soundOff ? ' (sons en pause)' : ''), 700);
+}
+function aSync() {
+  if (!AUDIO.length || !actx) return;
+  if (aShouldPlay()) {
+    if (actx.state !== 'running') actx.resume().catch(() => {});
+    if (aPos < 0) { aNext(); return; }
+    if (aPendingNext) { aPendingNext = false; aGapT = setTimeout(() => { aGapT = 0; aNext(); }, SOUND_GAP_MS); return; }
+    if (!aPlaying && aBuf && !aGapT) aStartBuf(aOffset);
+  } else {
+    aPauseNow();
+    if (aGapT) { clearTimeout(aGapT); aGapT = 0; aPendingNext = true; }
+  }
+}
+function renderSound() { const b = $('#bSound'); b.textContent = soundOff ? '♪ Lire son' : '♪ Pause son'; b.classList.toggle('off', soundOff); avol.value = aRel; }
+function toggleSound() { unlockAudio(); soundOff = !soundOff; renderSound(); aSync(); toast(soundOff ? 'Sons en pause — la vidéo continue' : 'Sons repris', 900); save(); }
+
+// ---------- Volume ----------
+// Sur iPhone/iPad le volume de la vidéo ne se règle qu'avec les boutons de l'appareil : on détecte si la page peut le changer.
+const volSettable = (() => { try { const t = document.createElement('video'); t.volume = 0.3; return Math.abs(t.volume - 0.3) < 0.01; } catch (e) { return false; } })();
+function applySoundVol() { if (gainNode) gainNode.gain.value = v.muted ? 0 : Math.max(0, Math.min(1, (volSettable ? v.volume : 1) * aRel)); }
+function syncVol() { vol.value = v.muted ? 0 : v.volume; ico('#bMute', v.muted || (volSettable && v.volume === 0) ? 'mute' : 'vol'); applySoundVol(); save(); }
+vol.addEventListener('input', () => { v.volume = +vol.value; v.muted = v.volume === 0; });
+avol.addEventListener('input', () => { aRel = +avol.value; applySoundVol(); save(); });
+$('#bMute').onclick = () => { v.muted = !v.muted; if (!v.muted && volSettable && v.volume === 0) v.volume = 0.5; };
+if (!volSettable) vol.style.display = 'none';
+
+// ---------- Barre de progression & « aller à » ----------
+const pct = e => { const r = seek.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+function scrub(p) { prog.style.width = knob.style.left = (p * 100) + '%'; tip.style.left = (p * 100) + '%'; tip.textContent = fmt(p * v.duration); $('#time').textContent = fmt(p * v.duration) + ' / ' + fmt(v.duration); seekTo(p * v.duration, true); }
+seek.addEventListener('pointerdown', e => { if (!v.duration) return; dragging = true; seek.classList.add('drag'); try { seek.setPointerCapture(e.pointerId); } catch (x) {} scrub(pct(e)); wake(); });
+seek.addEventListener('pointermove', e => { const p = pct(e); tip.style.left = (p * 100) + '%'; tip.textContent = fmt(p * (v.duration || 0)); if (dragging) scrub(p); });
+const endDrag = e => { if (!dragging) return; dragging = false; seek.classList.remove('drag'); seekTo(pct(e) * v.duration); };
+seek.addEventListener('pointerup', endDrag); seek.addEventListener('pointercancel', endDrag);
+function parseTime(s) {
+  s = s.trim().replace(/,/g, '.').replace(/\s+/g, ''); if (!s) return null; // « 12,30 » (clavier iPhone) = 12:30
+  let rel = 0; if (/^[+-]/.test(s)) { rel = s[0] === '+' ? 1 : -1; s = s.slice(1); }
+  let t;
+  if (s.endsWith('%')) { const p = parseFloat(s); if (!isFinite(p) || !v.duration) return null; t = v.duration * p / 100; }
+  else { const parts = s.split(/[:h.]/).filter(x => x !== '').map(Number); if (!parts.length || parts.some(n => !isFinite(n))) return null; t = parts.reduce((a, n) => a * 60 + n, 0); }
+  return rel ? (v.currentTime || 0) + rel * t : t;
+}
+goto.addEventListener('input', () => goto.classList.remove('err'));
+goto.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Enter') { const t = parseTime(goto.value); if (t == null) { goto.classList.add('err'); return; } const r = seekTo(t); toast('→ ' + fmt(r === undefined ? t : r), 900); goto.value = ''; goto.blur(); }
+  else if (e.key === 'Escape') { goto.value = ''; goto.blur(); }
+});
+
+// ---------- Gestes, affichage des commandes ----------
+let idleT = 0, lastPT = 'mouse', lastTap = 0, tapT = 0;
+function wake() {
+  stage.classList.remove('idle'); clearTimeout(idleT);
+  idleT = setTimeout(() => { if (!v.paused && !dragging && document.activeElement !== goto) stage.classList.add('idle'); }, 3500);
+}
+function toggleUI() { if (stage.classList.contains('idle')) wake(); else if (!v.paused) stage.classList.add('idle'); }
+stage.addEventListener('mousemove', () => { if (lastPT === 'mouse') wake(); });
+$('#bar').addEventListener('pointerdown', wake);
+v.addEventListener('pointerdown', e => { lastPT = e.pointerType || 'mouse'; });
+v.addEventListener('click', e => {
+  if (lastPT === 'mouse') { togglePlay(); return; }
+  const now = Date.now(), r = v.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+  if (now - lastTap < 320) { clearTimeout(tapT); lastTap = 0; if (x < 0.33) skip(-10); else if (x > 0.67) skip(10); else togglePlay(); return; }
+  lastTap = now; tapT = setTimeout(() => { lastTap = 0; toggleUI(); }, 320);
+});
+v.addEventListener('dblclick', () => { if (lastPT === 'mouse') toggleFs(); });
+$('#bigplay').onclick = () => togglePlay();
+const isStandalone = () => window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const canFs = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFs() {
+  if (!canFs) return;
+  try {
+    if (isFs()) { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(() => {}); }
+    else { const el = document.documentElement, p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) {}
+}
+if (!canFs || isStandalone()) $('#bFs').style.display = 'none';
+function toggleList() { side.classList.toggle('hide'); markCur(); save(); }
+
+$('#bPrev').onclick = prev; $('#bNext').onclick = next; $('#bPlay').onclick = togglePlay;
+$('#bBack').onclick = () => skip(-10); $('#bFwd').onclick = () => skip(10);
+$('#bRate').onclick = e => stepRate(e.shiftKey ? -1 : 1);
+$('#bFs').onclick = toggleFs; $('#bList').onclick = toggleList; $('#sideClose').onclick = toggleList;
+$('#bSound').onclick = toggleSound; $('#bAPrev').onclick = () => aSkip(-1); $('#bANext').onclick = () => aSkip(1);
+$('#q').addEventListener('input', renderList);
+$('#q').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') e.target.blur(); });
+list.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; dir = 1; if (!started) begin(); unlockAudio(); play(+li.dataset.k); aSync(); if (matchMedia('(max-width:760px)').matches) toggleList(); });
+document.addEventListener('pointerup', () => { const a = document.activeElement; if (a && a.matches('button, input[type=range], input[type=checkbox]')) setTimeout(() => a.blur(), 0); });
+
+// ---------- Réglages ----------
+$('#bSet').onclick = () => {
+  $('#sFolder').textContent = folder || 'racine';
+  $('#sStats').textContent = statsText();
+  $('#sub').checked = opts.sub;
+  if (started) v.pause();
+  show('#settings');
+};
+let needRestart = false;
+$('#sClose').onclick = () => {
+  if (!started) { showStart(); return; }
+  show(null);
+  if (needRestart) { needRestart = false; play(0); return; }
+  const p = v.play(); if (p && p.catch) p.catch(() => {});
+};
+$('#sRefresh').onclick = async () => { store.del(K.cache); started = false; v.pause(); aSync(); await openFolder(folder); };
+$('#sChange').onclick = () => { if (started) { v.pause(); } browse(folder); };
+$('#sLogout').onclick = () => logout(false);
+$('#sHelp').onclick = () => show('#help');
+$('#hClose').onclick = () => $('#bSet').click();
+$('#sub').addEventListener('change', e => {
+  opts.sub = e.target.checked;
+  const keep = started && cur() ? cur().p : null;
+  buildPool(); newOrder(keep);
+  needRestart = started && (!cur() || cur().p !== keep); // la vidéo en cours n'est plus dans la liste
+  if (started && !needRestart) $('#counter').textContent = (pos + 1) + ' / ' + order.length;
+  $('#sStats').textContent = statsText(); save();
+});
+
+// ---------- Clavier (iPad avec clavier, Mac) & touches média ----------
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey) return;
+  if (!$('#start').hidden) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); const b = $('#start .btn.main'); if (b) b.click(); } return; }
+  if (!started || OVLS.some(o => !$(o).hidden)) { if (e.key === 'Escape' && !$('#help').hidden) $('#hClose').click(); return; }
+  const k = e.key, step = e.shiftKey ? 60 : (e.altKey ? 5 : 10);
+  let done = true;
+  switch (k) {
+    case ' ': case 'k': case 'K': togglePlay(); break;
+    case 'ArrowRight': skip(step); break;
+    case 'ArrowLeft': skip(-step); break;
+    case 'ArrowUp': if (volSettable) { v.muted = false; v.volume = Math.min(1, v.volume + 0.05); toast('Volume ' + Math.round(v.volume * 100) + ' %', 600); } else done = false; break;
+    case 'ArrowDown': if (volSettable) { v.volume = Math.max(0, v.volume - 0.05); toast('Volume ' + Math.round(v.volume * 100) + ' %', 600); } else done = false; break;
+    case 'n': case 'N': case 'PageDown': case 'MediaTrackNext': next(); break;
+    case 'p': case 'P': case 'b': case 'B': case 'PageUp': case 'MediaTrackPrevious': prev(); break;
+    case 'Home': seekTo(0); break;
+    case ',': frame(-1); break;
+    case '.': frame(1); break;
+    case '[': stepRate(-1); break;
+    case ']': stepRate(1); break;
+    case '=': setRate(1); break;
+    case 'f': case 'F': toggleFs(); break;
+    case 'm': case 'M': v.muted = !v.muted; break;
+    case 's': case 'S': toggleSound(); break;
+    case 'a': case 'A': aSkip(-1); break;
+    case 'z': case 'Z': aSkip(1); break;
+    case 'l': case 'L': toggleList(); break;
+    case 'r': case 'R': reshuffle(); break;
+    case 'g': case 'G': wake(); goto.focus(); break;
+    default:
+      if (/^[0-9]$/.test(k) && v.duration) { seekTo(v.duration * (+k) / 10); toast(k + '0 %  →  ' + fmt(v.duration * (+k) / 10), 700); }
+      else done = false;
+  }
+  if (done) { e.preventDefault(); wake(); }
+});
+if ('mediaSession' in navigator) {
+  const h = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
+  h('play', () => togglePlay()); h('pause', () => { v.pause(); aSync(); });
+  h('nexttrack', next); h('previoustrack', prev);
+  h('seekbackward', d => skip(-((d && d.seekOffset) || 10)));
+  h('seekforward', d => skip((d && d.seekOffset) || 10));
+  h('seekto', d => { if (d.fastSeek && v.fastSeek) v.fastSeek(d.seekTime); else v.currentTime = d.seekTime; });
+}
+
+// ---------- Mémoire (reprise là où tu t'étais arrêté, sur cet appareil) ----------
+let saved = store.get(K.state);
+function save() {
+  if (!started) return;
+  lastSave = Date.now();
+  store.set(K.state, { folder, sub: opts.sub, list: !side.classList.contains('hide'), order: order.map(i => items[i].p), pos, t: pendingSeek || v.currentTime || 0, rate, soundOff, aRel });
+}
+window.addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+// ---------- Écran de démarrage ----------
+function mkBtn(parent, label, sub, cls, fn) {
+  const b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : '');
+  b.appendChild(document.createTextNode(label));
+  if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); }
+  b.onclick = fn; parent.appendChild(b); return b;
+}
+function showStart() {
+  started = false;
+  const s = $('#start'); s.innerHTML = ''; show('#start');
+  const h = document.createElement('h1'); h.textContent = 'Monplayer'; s.appendChild(h);
+  const p = document.createElement('p'); s.appendChild(p);
+  const btns = document.createElement('div'); btns.className = 'btns'; s.appendChild(btns);
+  if (!items.length) {
+    p.textContent = 'Aucune vidéo dans ' + (folder || 'la racine') + '.';
+    mkBtn(btns, 'Choisir un autre dossier', '', 'main', () => browse(folder));
+    return;
+  }
+  p.textContent = statsText() + ' · lecture aléatoire en continu';
+  saved = store.get(K.state);
+  const resumePath = saved && saved.folder === folder && saved.order && saved.order[saved.pos];
+  if (resumePath && items.some(x => x.p === resumePath)) {
+    // on prépare le lien de la vidéo à reprendre pour que la lecture démarre au premier toucher
+    const it = items.find(x => x.p === resumePath); if (it) linkFor(it).catch(() => {});
+    mkBtn(btns, '▶  Reprendre', nameOf(resumePath) + ' · ' + fmt(saved.t), 'main', () => { restoreOrder(saved.order, saved.pos); begin(saved.t); });
+    mkBtn(btns, '🔀  Nouveau mélange', '', '', () => { begin(0); });
+    newOrder(); linkFor(cur()).catch(() => {});
+  } else {
+    newOrder(); linkFor(cur()).catch(() => {});
+    mkBtn(btns, '▶  Lancer en aléatoire', '', 'main', () => begin(0));
+  }
+  const hint = document.createElement('p'); hint.textContent = 'Touche la vidéo pour afficher les commandes · double-touche à gauche / à droite : −10 s / +10 s';
+  s.appendChild(hint);
+}
+function begin(t) {
+  started = true; show(null); stage.classList.remove('paused');
+  unlockAudio();
+  if (t !== undefined) play(pos, t);
+  aSync(); wake();
+}
+
+// ---------- Démarrage ----------
+ico('#bPrev', 'prev'); ico('#bNext', 'next'); ico('#bList', 'list'); ico('#bFs', 'fs'); ico('#bSet', 'set'); ico('#bAPrev', 'prev'); ico('#bANext', 'next'); ico('#bigplay', 'play');
+syncPlay();
+if (saved) { opts.sub = !!saved.sub; if (saved.rate) rate = saved.rate; soundOff = !!saved.soundOff; if (saved.list && matchMedia('(min-width:761px)').matches) side.classList.remove('hide'); }
+v.volume = START_VOLUME; v.muted = false;
+syncVol(); renderSound();
+$('#bRate').textContent = fmtRate(rate);
+if (!auth) showConnect(); else openFolder(folder);
+}
+</script>
+</body>
+</html>
