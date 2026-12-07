@@ -59,6 +59,7 @@ input[type=range]{accent-color:var(--acc);width:86px;height:44px;margin:0 4px}
 #stage.paused #bigplay{display:inline-flex}
 .ovl{position:absolute;inset:0;z-index:5;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(24px + var(--st)) calc(20px + var(--sr)) calc(24px + var(--sb)) calc(20px + var(--sl));text-align:center;overflow:auto;-webkit-user-select:text;user-select:text}
 .ovl[hidden]{display:none}
+[hidden]{display:none!important}
 .ovl h1{margin:0;font-size:26px}
 .ovl p{margin:0;color:var(--mut);max-width:520px}
 .ovl .btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -85,7 +86,10 @@ input[type=range]{accent-color:var(--acc);width:86px;height:44px;margin:0 4px}
 #flist{list-style:none;margin:0;padding:0;width:min(480px,100%);text-align:left;max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch}
 #flist li{padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer}
 #flist li:last-child{border-bottom:0}
-#crumb{color:var(--txt);font-weight:600;word-break:break-all}
+#crumb{color:var(--txt);font-weight:600;word-break:break-all;max-width:min(480px,100%);line-height:1.9}
+#crumb .crumbBtn{min-width:0;height:30px;padding:0 6px;color:var(--snd);font-weight:600}
+#crumb span{color:var(--mut);font-weight:400}
+#fLast small{display:block}
 #help table{border-collapse:collapse;text-align:left;font-size:14px}
 #help td{padding:5px 10px;border-bottom:1px solid #ffffff12;vertical-align:top}
 #help td:first-child{text-align:right;white-space:nowrap;color:var(--txt)}
@@ -100,7 +104,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
 <body>
 <div id="fatal" hidden></div>
 <script>
-window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.3 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
+window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.4 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
 window.addEventListener('error', function (e) { window.__mpErr((e.message || 'inconnue') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '')); });
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__mpErr('promesse : ' + ((r && r.message) || r)); });
 </script>
@@ -148,17 +152,19 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
       <p class="msg" id="connectMsg"></p>
-      <p class="ver">v1.3</p>
+      <p class="ver">v1.4</p>
     </div>
 
     <div id="loading" class="ovl"><h1>Monplayer</h1><p id="loadingMsg">Démarrage…</p></div>
 
     <div id="folders" class="ovl" hidden>
-      <h1>Dossier des vidéos</h1>
+      <h1>Quel dossier regarder ?</h1>
+      <button class="btn" id="fLast" hidden></button>
       <p class="msg" id="folderMsg"></p>
       <div id="crumb"></div>
       <ul id="flist"></ul>
-      <div class="btns"><button class="btn main" id="fPick">Choisir ce dossier</button><button class="btn" id="fCancel">Annuler</button></div>
+      <label><input type="checkbox" id="fSub"> Inclure les sous-dossiers</label>
+      <div class="btns"><button class="btn main" id="fPick">Regarder ce dossier</button><button class="btn" id="fCancel">Annuler</button></div>
     </div>
 
     <div id="start" class="ovl" hidden></div>
@@ -171,7 +177,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
       <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
       <button class="btn main" id="sClose">Fermer</button>
-      <p class="ver">Monplayer v1.3</p>
+      <p class="ver">Monplayer v1.4</p>
     </div>
 
     <div id="help" class="ovl" hidden>
@@ -208,7 +214,11 @@ const START_VOLUME = 0.5;
 const VEXT = /\.(mp4|m4v|mov|mkv|webm|avi)$/i;
 const AEXT = /\.(m4a|mp3|wav|aac|ogg|oga|caf|flac)$/i;
 const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
-const K = { auth: 'mp.auth', pkce: 'mp.pkce', folder: 'mp.folder', cache: 'mp.cache', state: 'mp.state' };
+const K = { auth: 'mp.auth', pkce: 'mp.pkce', folder: 'mp.folder', cache: 'mp.cache', state: 'mp.state', sub: 'mp.sub' };
+const DEFAULT_BROWSE = '/_Px';                                   // dossier proposé à chaque ouverture
+const SOUNDS_FALLBACK = '/_Px/docus/_sumofthebest/__audio';      // sons utilisés si le dossier choisi n'a pas de __audio
+const cacheKey = f => 'mp.cache:' + (f || '/').toLowerCase();   // liste mémorisée par dossier
+const stateKey = f => 'mp.state:' + (f || '/').toLowerCase();   // reprise mémorisée par dossier
 
 const $ = s => document.querySelector(s);
 const store = {
@@ -329,7 +339,7 @@ $('#codeOk').onclick = async () => {
   const code = $('#code').value.trim(), m = $('#connectMsg');
   if (!code) { m.textContent = 'Colle d’abord le code donné par Dropbox.'; m.className = 'msg err'; return; }
   $('#codeOk').disabled = true; m.textContent = 'Connexion…'; m.className = 'msg';
-  try { await exchangeCode(code); $('#code').value = ''; await openFolder(folder); }
+  try { await exchangeCode(code); $('#code').value = ''; browse(DEFAULT_BROWSE, { atStart: true }); }
   catch (e) { m.textContent = e.message; m.className = 'msg err'; }
   finally { $('#codeOk').disabled = false; }
 };
@@ -351,7 +361,16 @@ async function scan(path, onCount) {
     if (!parts.length || parts.some(s => s.startsWith('.'))) continue;
     const rel = parts.join('/');
     if (parts[0] === AUDIO_DIR) { if (parts.length === 2 && AEXT.test(e.name)) snds.push({ p: rel, id: e.id, s: e.size }); continue; }
+    if (parts.includes(AUDIO_DIR)) continue; // __audio d'un sous-dossier : jamais des vidéos à regarder
     if (VEXT.test(e.name)) vids.push({ p: rel, id: e.id, s: e.size, h: e.content_hash || '', d: parts.length > 1 ? parts[0] : '' });
+  }
+  if (!snds.length) { // pas de __audio ici : on garde les sons habituels
+    try {
+      let r2 = await dbx('files/list_folder', { path: SOUNDS_FALLBACK, recursive: false, limit: 2000 });
+      let e2 = r2.entries.slice();
+      while (r2.has_more) { r2 = await dbx('files/list_folder/continue', { cursor: r2.cursor }); e2 = e2.concat(r2.entries); }
+      for (const e of e2) if (e['.tag'] === 'file' && !e.name.startsWith('.') && AEXT.test(e.name)) snds.push({ p: AUDIO_DIR + '/' + e.name, id: e.id, s: e.size });
+    } catch (e) { if (e.auth) throw e; }
   }
   const byName = (a, b) => a.p.localeCompare(b.p);
   vids.sort(byName); snds.sort(byName);
@@ -359,15 +378,16 @@ async function scan(path, onCount) {
 }
 function useData(data) {
   ALL = data.vids; AUDIO = data.snds;
-  store.set(K.cache, data);
+  store.set(cacheKey(data.folder), data);
   bad.clear(); buildPool(); newOrder(); aShuffle();
   $('#sndGrp').style.display = AUDIO.length ? '' : 'none';
   avol.style.display = AUDIO.length ? '' : 'none';
 }
 async function openFolder(path) {
   folder = path; store.set(K.folder, path);
-  const cache = store.get(K.cache);
-  if (cache && cache.folder === path && cache.vids) {
+  saved = store.get(stateKey(path));
+  const cache = store.get(cacheKey(path));
+  if (cache && cache.vids) {
     useData(cache); showStart();
     refreshSilently(path, cache);
     return;
@@ -378,7 +398,7 @@ async function openFolder(path) {
     useData(data); showStart();
   } catch (e) {
     if (e.auth) return;
-    if (e.status === 409) { browse(''); folderMsg('Dossier introuvable : ' + path + '. Choisis le dossier des vidéos.'); return; }
+    if (e.status === 409) { browse(DEFAULT_BROWSE, { atStart: true }); setTimeout(() => folderMsg('Dossier introuvable : ' + path + '. Choisis-en un autre.'), 300); return; }
     show('#loading'); $('#loadingMsg').textContent = 'Impossible de lire le dossier : ' + e.message;
     setTimeout(() => openFolder(path), 5000);
   }
@@ -387,37 +407,63 @@ async function refreshSilently(path, old) {
   try {
     const data = await scan(path);
     const sig = d => d.vids.map(x => x.id).join() + '|' + d.snds.map(x => x.id).join();
-    if (sig(data) === sig(old)) { store.set(K.cache, data); return; }
+    if (sig(data) === sig(old)) { store.set(cacheKey(path), data); return; }
     if (!started) { useData(data); showStart(); toast('Liste mise à jour', 1500); }
-    else { store.set(K.cache, data); toast('Nouveaux fichiers trouvés : ils seront pris en compte à la prochaine ouverture', 3000); }
+    else { store.set(cacheKey(path), data); toast('Nouveaux fichiers trouvés : ils seront pris en compte à la prochaine ouverture', 3000); }
   } catch (e) {}
 }
 
 // ---------- Choix du dossier ----------
-let browsePath = '';
+let browsePath = '', browseOpts = {}, browseSeq = 0;
 const folderMsg = t => { const m = $('#folderMsg'); m.textContent = t || ''; m.className = 'msg' + (t ? ' err' : ''); };
-async function browse(path) {
+function renderCrumb(path, nv) {
+  const c = $('#crumb'); c.innerHTML = '';
+  const segs = path ? path.split('/').slice(1) : [];
+  const mk = (label, target) => { const b = document.createElement('button'); b.className = 'crumbBtn'; b.textContent = label; b.onclick = () => browse(target, browseOpts); c.appendChild(b); };
+  mk('Dropbox', '');
+  segs.forEach((sg, i) => { c.appendChild(document.createTextNode(' / ')); mk(sg, '/' + segs.slice(0, i + 1).join('/')); });
+  if (nv != null) { const sp = document.createElement('span'); sp.textContent = nv ? ' — ' + nv + ' vidéo' + (nv > 1 ? 's' : '') + ' ici' : ' — pas de vidéo directement ici'; c.appendChild(sp); }
+}
+async function browse(path, o) {
+  if (o) browseOpts = o;
+  const my = ++browseSeq;
   browsePath = path; show('#folders'); folderMsg('');
-  $('#crumb').textContent = path || 'Dropbox (racine)';
+  const last = store.get(K.folder), fl = $('#fLast');
+  if (browseOpts.atStart && last) {
+    fl.hidden = false; fl.innerHTML = '';
+    fl.appendChild(document.createTextNode('▶  Reprendre « ' + (last.split('/').pop() || 'Dropbox') + ' »'));
+    const sm = document.createElement('small'); sm.textContent = last; fl.appendChild(sm);
+  } else fl.hidden = true;
+  $('#fCancel').hidden = !browseOpts.cancel;
+  $('#fSub').checked = opts.sub;
+  renderCrumb(path, null);
   const ul = $('#flist'); ul.innerHTML = '<li>Chargement…</li>';
   try {
     let res = await dbx('files/list_folder', { path, recursive: false, limit: 2000 });
     let ents = res.entries.slice();
     while (res.has_more) { res = await dbx('files/list_folder/continue', { cursor: res.cursor }); ents = ents.concat(res.entries); }
-    const dirs = ents.filter(e => e['.tag'] === 'folder').sort((a, b) => a.name.localeCompare(b.name));
+    if (my !== browseSeq) return;
+    const dirs = ents.filter(e => e['.tag'] === 'folder' && !e.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name));
     const nv = ents.filter(e => e['.tag'] === 'file' && VEXT.test(e.name)).length;
     ul.innerHTML = '';
     const add = (label, fn) => { const li = document.createElement('li'); li.textContent = label; li.onclick = fn; ul.appendChild(li); };
     if (path) add('⬆︎  Dossier parent', () => browse(path.split('/').slice(0, -1).join('/')));
     for (const d of dirs) add('📁  ' + d.name, () => browse(d.path_display));
-    $('#crumb').textContent = (path || 'Dropbox (racine)') + (nv ? ' — ' + nv + ' vidéo' + (nv > 1 ? 's' : '') + ' ici' : '');
-  } catch (e) { if (!e.auth) { ul.innerHTML = ''; folderMsg('Erreur : ' + e.message); } }
+    if (!dirs.length && !path) add('(Dropbox vide)', () => {});
+    renderCrumb(path, nv);
+  } catch (e) {
+    if (e.auth || my !== browseSeq) return;
+    if (e.status === 409 && path) { browse('', browseOpts); setTimeout(() => folderMsg('Dossier introuvable : ' + path), 200); return; }
+    ul.innerHTML = ''; folderMsg('Erreur : ' + e.message);
+  }
 }
-$('#fPick').onclick = () => { store.del(K.cache); openFolder(browsePath); };
-$('#fCancel').onclick = () => { if (ALL.length) { started ? show(null) : showStart(); } else openFolder(folder); };
+$('#fPick').onclick = () => openFolder(browsePath);
+$('#fLast').onclick = () => { const last = store.get(K.folder); if (last != null) openFolder(last); };
+$('#fCancel').onclick = () => { if (started) { show(null); const p = v.play(); if (p && p.catch) p.catch(() => {}); } else if (ALL.length) showStart(); };
+$('#fSub').addEventListener('change', e => { opts.sub = e.target.checked; store.set(K.sub, opts.sub); });
 
 // ---------- Liste de lecture ----------
-const opts = { sub: false };
+const opts = { sub: !!store.get(K.sub) };
 let items = [], order = [], pos = 0, dupes = 0;
 const bad = new Set();
 const cur = () => items[order[pos]];
@@ -777,13 +823,13 @@ $('#sClose').onclick = () => {
   if (needRestart) { needRestart = false; play(0); return; }
   const p = v.play(); if (p && p.catch) p.catch(() => {});
 };
-$('#sRefresh').onclick = async () => { store.del(K.cache); started = false; v.pause(); aSync(); await openFolder(folder); };
-$('#sChange').onclick = () => { if (started) { v.pause(); } browse(folder); };
+$('#sRefresh').onclick = async () => { store.del(cacheKey(folder)); started = false; v.pause(); aSync(); await openFolder(folder); };
+$('#sChange').onclick = () => { if (started) { v.pause(); } browse(folder, { cancel: started }); };
 $('#sLogout').onclick = () => logout(false);
 $('#sHelp').onclick = () => show('#help');
 $('#hClose').onclick = () => $('#bSet').click();
 $('#sub').addEventListener('change', e => {
-  opts.sub = e.target.checked;
+  opts.sub = e.target.checked; store.set(K.sub, opts.sub);
   const keep = started && cur() ? cur().p : null;
   buildPool(); newOrder(keep);
   needRestart = started && (!cur() || cur().p !== keep); // la vidéo en cours n'est plus dans la liste
@@ -836,11 +882,16 @@ if ('mediaSession' in navigator) {
 }
 
 // ---------- Mémoire (reprise là où tu t'étais arrêté, sur cet appareil) ----------
-let saved = store.get(K.state);
+// ancienne mémoire (un seul dossier) → mémoire par dossier
+(() => {
+  const oc = store.get(K.cache); if (oc && oc.folder !== undefined) store.set(cacheKey(oc.folder), oc); store.del(K.cache);
+  const os = store.get(K.state); if (os && os.folder !== undefined) { store.set(stateKey(os.folder), os); if (os.sub && store.get(K.sub) === null) { store.set(K.sub, true); opts.sub = true; } } store.del(K.state);
+})();
+let saved = store.get(stateKey(folder));
 function save() {
   if (!started) return;
   lastSave = Date.now();
-  store.set(K.state, { folder, sub: opts.sub, list: !side.classList.contains('hide'), order: order.map(i => items[i].p), pos, t: pendingSeek || v.currentTime || 0, rate, soundOff, aRel });
+  store.set(stateKey(folder), { folder, list: !side.classList.contains('hide'), order: order.map(i => items[i].p), pos, t: pendingSeek || v.currentTime || 0, rate, soundOff, aRel });
 }
 window.addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
@@ -864,8 +915,8 @@ function showStart() {
     return;
   }
   p.textContent = statsText() + ' · lecture aléatoire en continu';
-  saved = store.get(K.state);
-  const resumePath = saved && saved.folder === folder && saved.order && saved.order[saved.pos];
+  saved = store.get(stateKey(folder));
+  const resumePath = saved && saved.order && saved.order[saved.pos];
   if (resumePath && items.some(x => x.p === resumePath)) {
     // on prépare le lien de la vidéo à reprendre pour que la lecture démarre au premier toucher
     const it = items.find(x => x.p === resumePath); if (it) linkFor(it).catch(() => {});
@@ -889,11 +940,11 @@ function begin(t) {
 // ---------- Démarrage ----------
 ico('#bPrev', 'prev'); ico('#bNext', 'next'); ico('#bList', 'list'); ico('#bFs', 'fs'); ico('#bSet', 'set'); ico('#bAPrev', 'prev'); ico('#bANext', 'next'); ico('#bigplay', 'play');
 syncPlay();
-if (saved) { opts.sub = !!saved.sub; if (saved.rate) rate = saved.rate; soundOff = !!saved.soundOff; if (saved.list && matchMedia('(min-width:761px)').matches) side.classList.remove('hide'); }
+if (saved) { if (saved.rate) rate = saved.rate; soundOff = !!saved.soundOff; if (saved.list && matchMedia('(min-width:761px)').matches) side.classList.remove('hide'); }
 v.volume = START_VOLUME; v.muted = false;
 syncVol(); renderSound();
 $('#bRate').textContent = fmtRate(rate);
-try { if (!auth) showConnect(); else openFolder(folder); } catch (e) { window.__mpErr && window.__mpErr(e.message); }
+try { if (!auth) showConnect(); else browse(DEFAULT_BROWSE, { atStart: true }); } catch (e) { window.__mpErr && window.__mpErr(e.message); }
 })();
 </script>
 </body>
