@@ -100,7 +100,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
 <body>
 <div id="fatal" hidden></div>
 <script>
-window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.2 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
+window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.3 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
 window.addEventListener('error', function (e) { window.__mpErr((e.message || 'inconnue') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '')); });
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__mpErr('promesse : ' + ((r && r.message) || r)); });
 </script>
@@ -148,7 +148,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
       <p class="msg" id="connectMsg"></p>
-      <p class="ver">v1.2</p>
+      <p class="ver">v1.3</p>
     </div>
 
     <div id="loading" class="ovl"><h1>Monplayer</h1><p id="loadingMsg">Démarrage…</p></div>
@@ -171,7 +171,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
       <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
       <button class="btn main" id="sClose">Fermer</button>
-      <p class="ver">Monplayer v1.2</p>
+      <p class="ver">Monplayer v1.3</p>
     </div>
 
     <div id="help" class="ovl" hidden>
@@ -577,6 +577,19 @@ function drawBuf() {
 let actx = null, gainNode = null, aSrc = null, aBuf = null, aStartedAt = 0, aOffset = 0, aPlaying = false;
 let aOrder = [], aPos = -1, aGapT = 0, aPendingNext = false, aErr = 0, aLoadSeq = 0, aRel = 1, soundOff = false;
 const bufCache = new Map();
+// Sons longs (bandes-son extraites de vidéos) : lus en streaming par un élément audio, pas décodés en mémoire
+const BIG_SOUND = 4e6;
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+const auEl = new Audio(); auEl.preload = 'auto'; auEl.setAttribute('playsinline', '');
+let aMode = 'buf', auElUnlocked = false;
+function aPlayEl() { applySoundVol(); aPlaying = true; const p = auEl.play(); if (p && p.catch) p.catch(() => { aPlaying = false; }); }
+auEl.addEventListener('ended', () => { if (aMode !== 'el' || auEl.currentSrc.startsWith('data:')) return; aPlaying = false; aEnded(); });
+auEl.addEventListener('error', () => {
+  if (aMode !== 'el' || !auEl.getAttribute('src') || auEl.currentSrc.startsWith('data:')) return;
+  aPlaying = false; const my = aLoadSeq;
+  if (++aErr >= AUDIO.length) { $('#aname').textContent = '♪ aucun son lisible'; return; }
+  setTimeout(() => { if (my === aLoadSeq) { if (aShouldPlay()) aNext(); else aPendingNext = true; } }, 500);
+});
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iOS : sons audibles même en mode silencieux
 function ensureCtx() {
   if (actx) return actx;
@@ -588,6 +601,10 @@ function unlockAudio() { // à appeler pendant un geste (toucher / clic)
   const c = ensureCtx(); if (!c) return;
   if (c.state !== 'running') c.resume().catch(() => {});
   try { const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {}
+  if (!auElUnlocked) {
+    auElUnlocked = true;
+    if (!auEl.getAttribute('src')) { auEl.src = SILENT_WAV; const p = auEl.play(); if (p && p.then) p.then(() => { if (auEl.currentSrc.startsWith('data:')) auEl.pause(); }).catch(() => {}); }
+  }
 }
 const decode = ab => new Promise((res, rej) => { try { const r = actx.decodeAudioData(ab, res, rej); if (r && r.then) r.then(res, rej); } catch (e) { rej(e); } });
 function getBuf(x) {
@@ -601,7 +618,7 @@ function getBuf(x) {
 }
 const aShouldPlay = () => started && !soundOff && (!v.paused || loadingSrc);
 function aShuffle() { aOrder = shuffled(AUDIO.length); aPos = -1; }
-function aStop() { if (aSrc) { aSrc.onended = null; try { aSrc.stop(); } catch (e) {} try { aSrc.disconnect(); } catch (e) {} aSrc = null; } aPlaying = false; }
+function aStop() { if (aSrc) { aSrc.onended = null; try { aSrc.stop(); } catch (e) {} try { aSrc.disconnect(); } catch (e) {} aSrc = null; } if (!auEl.paused) auEl.pause(); aPlaying = false; }
 function aStartBuf(offset) {
   aStop();
   if (actx.state !== 'running') actx.resume().catch(() => {});
@@ -610,17 +627,29 @@ function aStartBuf(offset) {
   s.start(0, offset || 0);
   aSrc = s; aStartedAt = actx.currentTime - (offset || 0); aPlaying = true;
 }
-function aPauseNow() { if (aPlaying && aSrc) { aOffset = Math.min(aBuf ? aBuf.duration : 0, actx.currentTime - aStartedAt); aStop(); } }
+function aPauseNow() {
+  if (aMode === 'el') { if (!auEl.paused) auEl.pause(); aPlaying = false; return; }
+  if (aPlaying && aSrc) { aOffset = Math.min(aBuf ? aBuf.duration : 0, actx.currentTime - aStartedAt); aStop(); }
+}
 function aEnded() { aErr = 0; if (aShouldPlay()) aGapT = setTimeout(() => { aGapT = 0; aNext(); }, SOUND_GAP_MS); else aPendingNext = true; }
-function prefetchSound() { if (aOrder.length > 1) { const k = aOrder[(aPos + 1) % aOrder.length]; if (AUDIO[k]) getBuf(AUDIO[k]).catch(() => {}); } }
+function prefetchSound() { if (aOrder.length > 1) { const nx = AUDIO[aOrder[(aPos + 1) % aOrder.length]]; if (!nx) return; if (nx.s > BIG_SOUND) linkFor(nx).catch(() => {}); else getBuf(nx).catch(() => {}); } }
 async function aLoadAndPlay(x) {
   const my = ++aLoadSeq; aStop(); aBuf = null; aOffset = 0;
   $('#aname').textContent = '♪ ' + nameOf(x.p);
   try {
-    const b = await getBuf(x);
-    if (my !== aLoadSeq) return;
-    aBuf = b; aErr = 0;
-    if (aShouldPlay()) aStartBuf(0);
+    if (x.s > BIG_SOUND) {
+      aMode = 'el';
+      const url = await linkFor(x);
+      if (my !== aLoadSeq) return;
+      auEl.src = url; aErr = 0;
+      if (aShouldPlay()) aPlayEl();
+    } else {
+      aMode = 'buf';
+      const b = await getBuf(x);
+      if (my !== aLoadSeq) return;
+      aBuf = b; aErr = 0;
+      if (aShouldPlay()) aStartBuf(0);
+    }
     prefetchSound();
   } catch (e) {
     if (my !== aLoadSeq || e.auth) return;
@@ -647,7 +676,7 @@ function aSync() {
     if (actx.state !== 'running') actx.resume().catch(() => {});
     if (aPos < 0) { aNext(); return; }
     if (aPendingNext) { aPendingNext = false; aGapT = setTimeout(() => { aGapT = 0; aNext(); }, SOUND_GAP_MS); return; }
-    if (!aPlaying && aBuf && !aGapT) aStartBuf(aOffset);
+    if (!aPlaying && !aGapT) { if (aMode === 'el') { if (auEl.getAttribute('src') && !auEl.ended && !auEl.currentSrc.startsWith('data:')) aPlayEl(); } else if (aBuf) aStartBuf(aOffset); }
   } else {
     aPauseNow();
     if (aGapT) { clearTimeout(aGapT); aGapT = 0; aPendingNext = true; }
@@ -659,7 +688,11 @@ function toggleSound() { unlockAudio(); soundOff = !soundOff; renderSound(); aSy
 // ---------- Volume ----------
 // Sur iPhone/iPad le volume de la vidéo ne se règle qu'avec les boutons de l'appareil : on détecte si la page peut le changer.
 const volSettable = (() => { try { const t = document.createElement('video'); t.volume = 0.3; return Math.abs(t.volume - 0.3) < 0.01; } catch (e) { return false; } })();
-function applySoundVol() { if (gainNode) gainNode.gain.value = v.muted ? 0 : Math.max(0, Math.min(1, (volSettable ? v.volume : 1) * aRel)); }
+function applySoundVol() {
+  const g = v.muted ? 0 : Math.max(0, Math.min(1, (volSettable ? v.volume : 1) * aRel));
+  if (gainNode) gainNode.gain.value = g;
+  try { auEl.muted = v.muted; if (volSettable) auEl.volume = g; } catch (e) {}
+}
 function syncVol() { vol.value = v.muted ? 0 : v.volume; ico('#bMute', v.muted || (volSettable && v.volume === 0) ? 'mute' : 'vol'); applySoundVol(); save(); }
 vol.addEventListener('input', () => { v.volume = +vol.value; v.muted = v.volume === 0; });
 avol.addEventListener('input', () => { aRel = +avol.value; applySoundVol(); save(); });
