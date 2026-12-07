@@ -92,10 +92,18 @@ input[type=range]{accent-color:var(--acc);width:86px;height:44px;margin:0 4px}
 kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff38;border-bottom-width:2px;border-radius:5px;font:12px ui-monospace,Menlo,monospace;color:#fff;text-align:center}
 .wide{display:contents}
 @media(max-width:600px){.wide{display:none}}
+#fatal{position:fixed;left:0;right:0;top:0;z-index:99;background:#b3261e;color:#fff;font-size:14px;padding:calc(8px + var(--st)) 14px 8px;-webkit-user-select:text;user-select:text}
+.ver{font-size:12px;color:#5f5f6b}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<div id="fatal" hidden></div>
+<script>
+window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.1 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
+window.addEventListener('error', function (e) { window.__mpErr((e.message || 'inconnue') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '')); });
+window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__mpErr('promesse : ' + ((r && r.message) || r)); });
+</script>
 <div id="app">
   <div id="stage" class="paused">
     <video id="v" playsinline webkit-playsinline preload="auto"></video>
@@ -140,9 +148,10 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
       <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
       <p class="msg" id="connectMsg"></p>
+      <p class="ver">v1.1</p>
     </div>
 
-    <div id="loading" class="ovl" hidden><h1>Monplayer</h1><p id="loadingMsg">Lecture du dossier Dropbox…</p></div>
+    <div id="loading" class="ovl"><h1>Monplayer</h1><p id="loadingMsg">Démarrage…</p></div>
 
     <div id="folders" class="ovl" hidden>
       <h1>Dossier des vidéos</h1>
@@ -162,6 +171,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
       <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
       <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
       <button class="btn main" id="sClose">Fermer</button>
+      <p class="ver">Monplayer v1.1</p>
     </div>
 
     <div id="help" class="ovl" hidden>
@@ -452,7 +462,7 @@ function renderList() {
     li.lastChild.textContent = (it.d ? it.d + ' / ' : '') + it.name;
     frag.appendChild(li);
   });
-  list.replaceChildren(frag);
+  list.textContent = ''; list.appendChild(frag);
   markCur();
 }
 function markCur() {
@@ -850,7 +860,7 @@ if (saved) { opts.sub = !!saved.sub; if (saved.rate) rate = saved.rate; soundOff
 v.volume = START_VOLUME; v.muted = false;
 syncVol(); renderSound();
 $('#bRate').textContent = fmtRate(rate);
-if (!auth) showConnect(); else openFolder(folder);
+try { if (!auth) showConnect(); else openFolder(folder); } catch (e) { window.__mpErr && window.__mpErr(e.message); }
 }
 </script>
 </body>
