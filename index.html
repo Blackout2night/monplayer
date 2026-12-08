@@ -39,6 +39,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backgr
 .grp{display:flex;align-items:center;gap:2px}
 .sp{flex:1}
 #rowC{justify-content:center;column-gap:18px}
+@media(min-width:601px){#rowC{justify-content:space-between}} /* sons à gauche, vidéo à droite */
 button{background:none;border:0;color:var(--txt);font:inherit;border-radius:10px;cursor:pointer;line-height:1;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 8px}
 button:active{background:#ffffff22}
 @media(hover:hover){button:hover{background:#ffffff1a}}
@@ -104,7 +105,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
 <body>
 <div id="fatal" hidden></div>
 <script>
-window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.4 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
+window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.5 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
 window.addEventListener('error', function (e) { window.__mpErr((e.message || 'inconnue') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '')); });
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__mpErr('promesse : ' + ((r && r.message) || r)); });
 </script>
@@ -129,17 +130,17 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
         <button id="bSet" title="Réglages"></button>
       </div>
       <div class="row" id="rowC">
+        <div class="grp" id="sndGrp">
+          <button class="snd" id="bAPrev" title="Son précédent (A)"></button>
+          <button class="snd txt" id="bSound" title="Pause / reprise des sons, la vidéo continue (S)">♪ Pause son</button>
+          <button class="snd" id="bANext" title="Son suivant (Z)"></button>
+        </div>
         <div class="grp">
           <button id="bPrev" title="Vidéo précédente (P)"></button>
           <button class="txt" id="bBack" title="−10 s (←)">−10</button>
           <button class="big" id="bPlay" title="Lecture / pause (Espace)"></button>
           <button class="txt" id="bFwd" title="+10 s (→)">+10</button>
           <button id="bNext" title="Vidéo suivante (N)"></button>
-        </div>
-        <div class="grp" id="sndGrp">
-          <button class="snd" id="bAPrev" title="Son précédent (A)"></button>
-          <button class="snd txt" id="bSound" title="Pause / reprise des sons, la vidéo continue (S)">♪ Pause son</button>
-          <button class="snd" id="bANext" title="Son suivant (Z)"></button>
         </div>
       </div>
     </div>
@@ -152,7 +153,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
       <p class="msg" id="connectMsg"></p>
-      <p class="ver">v1.4</p>
+      <p class="ver">v1.5</p>
     </div>
 
     <div id="loading" class="ovl"><h1>Monplayer</h1><p id="loadingMsg">Démarrage…</p></div>
@@ -177,7 +178,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
       <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
       <button class="btn main" id="sClose">Fermer</button>
-      <p class="ver">Monplayer v1.4</p>
+      <p class="ver">Monplayer v1.5</p>
     </div>
 
     <div id="help" class="ovl" hidden>
