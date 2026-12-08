@@ -47,6 +47,7 @@ button svg{width:24px;height:24px;fill:currentColor}
 button.big svg{width:34px;height:34px}
 button.txt{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 button.snd{color:var(--snd)}button.snd.off{color:var(--mut);text-decoration:line-through}
+button.tog{font-size:12px;min-width:40px;padding:0 6px;opacity:.75}button.tog.on{opacity:1;background:#9cc8ff2e;box-shadow:inset 0 0 0 1px var(--snd)}
 #time{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;white-space:nowrap;padding:0 6px}
 input[type=range]{accent-color:var(--acc);width:86px;height:44px;margin:0 4px}
 @media(max-width:420px){input[type=range]{width:64px}#goto{width:72px}}
@@ -105,7 +106,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
 <body>
 <div id="fatal" hidden></div>
 <script>
-window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.5 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
+window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.6 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
 window.addEventListener('error', function (e) { window.__mpErr((e.message || 'inconnue') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '')); });
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__mpErr('promesse : ' + ((r && r.message) || r)); });
 </script>
@@ -134,6 +135,8 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
           <button class="snd" id="bAPrev" title="Son précédent (A)"></button>
           <button class="snd txt" id="bSound" title="Pause / reprise des sons, la vidéo continue (S)">♪ Pause son</button>
           <button class="snd" id="bANext" title="Son suivant (Z)"></button>
+          <button class="snd txt tog" id="bNoAff" title="Sans alphafrenchfit : retire ses sons de la lecture">ss aff</button>
+          <button class="snd txt tog" id="bAff5" title="1 son sur 5 vient d'alphafrenchfit, les autres d'ailleurs">1/5</button>
         </div>
         <div class="grp">
           <button id="bPrev" title="Vidéo précédente (P)"></button>
@@ -153,7 +156,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
       <p class="msg" id="connectMsg"></p>
-      <p class="ver">v1.5</p>
+      <p class="ver">v1.6</p>
     </div>
 
     <div id="loading" class="ovl"><h1>Monplayer</h1><p id="loadingMsg">Démarrage…</p></div>
@@ -178,7 +181,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
       <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
       <button class="btn main" id="sClose">Fermer</button>
-      <p class="ver">Monplayer v1.5</p>
+      <p class="ver">Monplayer v1.6</p>
     </div>
 
     <div id="help" class="ovl" hidden>
@@ -380,7 +383,7 @@ async function scan(path, onCount) {
 function useData(data) {
   ALL = data.vids; AUDIO = data.snds;
   store.set(cacheKey(data.folder), data);
-  bad.clear(); buildPool(); newOrder(); aShuffle();
+  bad.clear(); buildPool(); newOrder(); affBag = []; affBagPos = 0; aHasStarted = false; aShuffle();
   $('#sndGrp').style.display = AUDIO.length ? '' : 'none';
   avol.style.display = AUDIO.length ? '' : 'none';
 }
@@ -664,7 +667,33 @@ function getBuf(x) {
   return bufCache.get(x.id);
 }
 const aShouldPlay = () => started && !soundOff && (!v.paused || loadingSrc);
-function aShuffle() { aOrder = shuffled(AUDIO.length); aPos = -1; }
+// Mode alphafrenchfit : 'all' (tous les sons), 'none' (« ss aff » : aucun son d'alphafrenchfit), 'fifth' (« 1/5 » : 1 son sur 5)
+let affMode = store.get('mp.aff') || 'all', affBag = [], affBagPos = 0, aHasStarted = false;
+const isAff = x => /alphafrenchfit/i.test(x.p);
+const shuffleArr = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function nextAff(aff) { if (affBagPos >= affBag.length) { affBag = shuffleArr(aff); affBagPos = 0; } return affBag[affBagPos++]; }
+function aShuffle() {
+  const all = [...Array(AUDIO.length).keys()];
+  const aff = all.filter(i => isAff(AUDIO[i])), oth = all.filter(i => !isAff(AUDIO[i]));
+  if (affMode === 'none' && oth.length) aOrder = shuffleArr(oth);
+  else if (affMode === 'fifth' && oth.length && aff.length) {
+    const o = shuffleArr(oth), nAff = Math.max(1, Math.round(o.length / 4)), step = o.length / nAff;
+    aOrder = []; let placed = 0;
+    o.forEach((i, k) => { aOrder.push(i); if (placed < nAff && k + 1 >= Math.round(step * (placed + 1))) { aOrder.push(nextAff(aff)); placed++; } });
+    while (placed < nAff) { aOrder.push(nextAff(aff)); placed++; }
+  } else aOrder = shuffleArr(all);
+  aPos = -1;
+}
+function renderAff() { $('#bNoAff').classList.toggle('on', affMode === 'none'); $('#bAff5').classList.toggle('on', affMode === 'fifth'); }
+function setAffMode(m) {
+  affMode = affMode === m ? 'all' : m; store.set('mp.aff', affMode); renderAff();
+  const curSnd = aOrder.length && aPos >= 0 ? AUDIO[aOrder[aPos]] : null;
+  aShuffle(); // la liste repart avec le nouveau mode ; le son en cours continue…
+  if (curSnd) { const k = aOrder.indexOf(AUDIO.indexOf(curSnd)); if (k >= 0) { aOrder.splice(k, 1); aOrder.unshift(AUDIO.indexOf(curSnd)); aPos = 0; } }
+  if (affMode === 'none' && curSnd && isAff(curSnd) && aHasStarted) aNext(); // …sauf un son d'alphafrenchfit en mode « ss aff »
+  const oth = AUDIO.filter(x => !isAff(x)).length;
+  toast(affMode === 'none' ? (oth ? 'Sons sans alphafrenchfit' : 'Aucun autre son : tous les sons restent') : affMode === 'fifth' ? '1 son sur 5 vient d’alphafrenchfit' : 'Tous les sons', 1300);
+}
 function aStop() { if (aSrc) { aSrc.onended = null; try { aSrc.stop(); } catch (e) {} try { aSrc.disconnect(); } catch (e) {} aSrc = null; } if (!auEl.paused) auEl.pause(); aPlaying = false; }
 function aStartBuf(offset) {
   aStop();
@@ -707,6 +736,7 @@ async function aLoadAndPlay(x) {
 function aNext() {
   clearTimeout(aGapT); aGapT = 0; aPendingNext = false;
   if (!AUDIO.length || !ensureCtx()) return;
+  aHasStarted = true;
   aPos++; if (aPos >= aOrder.length) { aShuffle(); aPos = 0; }
   aLoadAndPlay(AUDIO[aOrder[aPos]]);
 }
@@ -721,7 +751,7 @@ function aSync() {
   if (!AUDIO.length || !actx) return;
   if (aShouldPlay()) {
     if (actx.state !== 'running') actx.resume().catch(() => {});
-    if (aPos < 0) { aNext(); return; }
+    if (!aHasStarted) { aNext(); return; }
     if (aPendingNext) { aPendingNext = false; aGapT = setTimeout(() => { aGapT = 0; aNext(); }, SOUND_GAP_MS); return; }
     if (!aPlaying && !aGapT) { if (aMode === 'el') { if (auEl.getAttribute('src') && !auEl.ended && !auEl.currentSrc.startsWith('data:')) aPlayEl(); } else if (aBuf) aStartBuf(aOffset); }
   } else {
@@ -803,7 +833,8 @@ $('#bPrev').onclick = prev; $('#bNext').onclick = next; $('#bPlay').onclick = to
 $('#bBack').onclick = () => skip(-10); $('#bFwd').onclick = () => skip(10);
 $('#bRate').onclick = e => stepRate(e.shiftKey ? -1 : 1);
 $('#bFs').onclick = toggleFs; $('#bList').onclick = toggleList; $('#sideClose').onclick = toggleList;
-$('#bSound').onclick = toggleSound; $('#bAPrev').onclick = () => aSkip(-1); $('#bANext').onclick = () => aSkip(1);
+$('#bSound').onclick = toggleSound;
+$('#bNoAff').onclick = () => setAffMode('none'); $('#bAff5').onclick = () => setAffMode('fifth'); $('#bAPrev').onclick = () => aSkip(-1); $('#bANext').onclick = () => aSkip(1);
 $('#q').addEventListener('input', renderList);
 $('#q').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') e.target.blur(); });
 list.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; dir = 1; if (!started) begin(); unlockAudio(); play(+li.dataset.k); aSync(); if (matchMedia('(max-width:760px)').matches) toggleList(); });
@@ -943,7 +974,7 @@ ico('#bPrev', 'prev'); ico('#bNext', 'next'); ico('#bList', 'list'); ico('#bFs',
 syncPlay();
 if (saved) { if (saved.rate) rate = saved.rate; soundOff = !!saved.soundOff; if (saved.list && matchMedia('(min-width:761px)').matches) side.classList.remove('hide'); }
 v.volume = START_VOLUME; v.muted = false;
-syncVol(); renderSound();
+syncVol(); renderSound(); renderAff();
 $('#bRate').textContent = fmtRate(rate);
 try { if (!auth) showConnect(); else browse(DEFAULT_BROWSE, { atStart: true }); } catch (e) { window.__mpErr && window.__mpErr(e.message); }
 })();
