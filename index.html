@@ -47,6 +47,7 @@ button svg{width:24px;height:24px;fill:currentColor}
 button.big svg{width:34px;height:34px}
 button.txt{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 button.snd{color:var(--snd)}button.snd.off{color:var(--mut);text-decoration:line-through}
+.gapb{position:relative;display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 8px;border-radius:10px;cursor:pointer;color:#9cc8ff;font-size:12.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.gapb:hover{background:#ffffff14}.gapb select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;-webkit-appearance:none;appearance:none}
 button.tog{font-size:12px;min-width:40px;padding:0 6px;opacity:.75}button.tog.on{opacity:1;background:#9cc8ff2e;box-shadow:inset 0 0 0 1px var(--snd)}
 #time{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;white-space:nowrap;padding:0 6px}
 input[type=range]{accent-color:var(--acc);width:86px;height:44px;margin:0 4px}
@@ -106,7 +107,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
 <body>
 <div id="fatal" hidden></div>
 <script>
-window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.6 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
+window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.7 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
 window.addEventListener('error', function (e) { window.__mpErr((e.message || 'inconnue') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '')); });
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__mpErr('promesse : ' + ((r && r.message) || r)); });
 </script>
@@ -137,6 +138,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
           <button class="snd" id="bANext" title="Son suivant (Z)"></button>
           <button class="snd txt tog" id="bNoAff" title="Sans alphafrenchfit : retire ses sons de la lecture">ss aff</button>
           <button class="snd txt tog" id="bAff5" title="1 son sur 5 vient d'alphafrenchfit, les autres d'ailleurs">1/5</button>
+          <label class="gapb" id="bGap" title="Espace entre deux sons — le bouton « son suivant » passe l’attente"><span id="gapLbl">⏱︎ 8 min</span><select id="gapSel" aria-label="Espace entre deux sons"></select></label>
         </div>
         <div class="grp">
           <button id="bPrev" title="Vidéo précédente (P)"></button>
@@ -156,7 +158,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
       <p class="msg" id="connectMsg"></p>
-      <p class="ver">v1.6</p>
+      <p class="ver">v1.7</p>
     </div>
 
     <div id="loading" class="ovl"><h1>Monplayer</h1><p id="loadingMsg">Démarrage…</p></div>
@@ -181,7 +183,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
       <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
       <button class="btn main" id="sClose">Fermer</button>
-      <p class="ver">Monplayer v1.6</p>
+      <p class="ver">Monplayer v1.7</p>
     </div>
 
     <div id="help" class="ovl" hidden>
@@ -213,7 +215,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
 const APP_KEY = 'dbjxary3krm5okt';               // clé publique de l'app Dropbox (pas un secret)
 const DEFAULT_FOLDER = '/_Px/docus/_sumofthebest';
 const AUDIO_DIR = '__audio';                       // sous-dossier des sons joués en parallèle
-const SOUND_GAP_MS = 2000;                         // silence entre deux sons
+const DEFAULT_GAP_S = 480;                         // espace par défaut entre deux sons (8 min), réglable avec le bouton ⏱
 const START_VOLUME = 0.5;
 const VEXT = /\.(mp4|m4v|mov|mkv|webm|avi)$/i;
 const AEXT = /\.(m4a|mp3|wav|aac|ogg|oga|caf|flac)$/i;
@@ -707,7 +709,7 @@ function aPauseNow() {
   if (aMode === 'el') { if (!auEl.paused) auEl.pause(); aPlaying = false; return; }
   if (aPlaying && aSrc) { aOffset = Math.min(aBuf ? aBuf.duration : 0, actx.currentTime - aStartedAt); aStop(); }
 }
-function aEnded() { aErr = 0; if (aShouldPlay()) aGapT = setTimeout(() => { aGapT = 0; aNext(); }, SOUND_GAP_MS); else aPendingNext = true; }
+function aEnded() { aErr = 0; aGapBegin(); }
 function prefetchSound() { if (aOrder.length > 1) { const nx = AUDIO[aOrder[(aPos + 1) % aOrder.length]]; if (!nx) return; if (nx.s > BIG_SOUND) linkFor(nx).catch(() => {}); else getBuf(nx).catch(() => {}); } }
 async function aLoadAndPlay(x) {
   const my = ++aLoadSeq; aStop(); aBuf = null; aOffset = 0;
@@ -734,7 +736,7 @@ async function aLoadAndPlay(x) {
   }
 }
 function aNext() {
-  clearTimeout(aGapT); aGapT = 0; aPendingNext = false;
+  aGapClear(); aGapLeft = 0; aPendingNext = false;
   if (!AUDIO.length || !ensureCtx()) return;
   aHasStarted = true;
   aPos++; if (aPos >= aOrder.length) { aShuffle(); aPos = 0; }
@@ -752,13 +754,64 @@ function aSync() {
   if (aShouldPlay()) {
     if (actx.state !== 'running') actx.resume().catch(() => {});
     if (!aHasStarted) { aNext(); return; }
-    if (aPendingNext) { aPendingNext = false; aGapT = setTimeout(() => { aGapT = 0; aNext(); }, SOUND_GAP_MS); return; }
+    if (aPendingNext) { aGapRun(); return; }
     if (!aPlaying && !aGapT) { if (aMode === 'el') { if (auEl.getAttribute('src') && !auEl.ended && !auEl.currentSrc.startsWith('data:')) aPlayEl(); } else if (aBuf) aStartBuf(aOffset); }
   } else {
     aPauseNow();
-    if (aGapT) { clearTimeout(aGapT); aGapT = 0; aPendingNext = true; }
+    aGapHold();
   }
 }
+// ---------- Espace entre deux sons (8 min par défaut, réglable avec le bouton ⏱) ----------
+const GAP_PRESETS = [2, 30, 60, 120, 300, 480, 600, 900, 1200, 1800];
+let gapSec = DEFAULT_GAP_S; { const g = store.get('mp.gap'); if (g != null && isFinite(g) && g >= 0) gapSec = g; }
+let aGapLeft = 0, aGapTotal = 0, aGapDue = 0, aGapIv = 0;
+const fmtGap = s => s < 60 ? s + ' s' : (s % 60 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : (s / 60) + ' min');
+const fmtLeft = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+function aGapTick() { if (aGapT) $('#aname').textContent = '♪ prochain son dans ' + fmtLeft(aGapDue - Date.now()); }
+function aGapClear() { clearTimeout(aGapT); aGapT = 0; clearInterval(aGapIv); aGapIv = 0; aGapDue = 0; }
+function aGapRun() { // lance ou reprend l'attente restante (aGapLeft)
+  aGapClear(); aPendingNext = false;
+  aGapDue = Date.now() + aGapLeft;
+  aGapT = setTimeout(() => { aGapClear(); aGapLeft = 0; aNext(); }, aGapLeft);
+  aGapTick(); aGapIv = setInterval(aGapTick, 1000);
+}
+function aGapBegin() { aGapTotal = aGapLeft = gapSec * 1000; if (aShouldPlay()) aGapRun(); else aPendingNext = true; } // un son vient de finir
+function aGapHold() { if (aGapT) { aGapLeft = Math.max(0, aGapDue - Date.now()); aGapClear(); aPendingNext = true; } }  // pause : l'attente reprendra où elle en était
+function parseGap(r) {
+  if (r == null) return null;
+  r = String(r).trim().toLowerCase().replace(',', '.'); let m;
+  if ((m = r.match(/^(\d+):(\d{1,2})$/))) return Math.min(10800, +m[1] * 60 + +m[2]);
+  if ((m = r.match(/^(\d+(?:\.\d+)?)\s*s(ec)?$/))) return Math.min(10800, Math.round(+m[1]));
+  if ((m = r.match(/^(\d+(?:\.\d+)?)\s*(min|mn|m)?$/))) return Math.min(10800, Math.round(+m[1] * 60));
+  return null;
+}
+function renderGap() {
+  const sel = $('#gapSel'), vals = GAP_PRESETS.indexOf(gapSec) < 0 ? GAP_PRESETS.concat(gapSec).sort((a, b) => a - b) : GAP_PRESETS;
+  sel.innerHTML = '';
+  for (const s of vals) { const o = document.createElement('option'); o.value = s; o.textContent = fmtGap(s); if (s === gapSec) o.selected = true; sel.appendChild(o); }
+  const o = document.createElement('option'); o.value = 'other'; o.textContent = 'Autre…'; sel.appendChild(o);
+  $('#gapLbl').textContent = '⏱︎ ' + fmtGap(gapSec);
+}
+function setGap(sec) {
+  const elapsed = aGapTotal - (aGapT ? Math.max(0, aGapDue - Date.now()) : aGapLeft);
+  gapSec = sec; store.set('mp.gap', sec); renderGap();
+  if (aGapT || (aPendingNext && aGapLeft > 0)) { // attente en cours : on garde le temps déjà écoulé
+    aGapTotal = sec * 1000; aGapLeft = Math.max(0, aGapTotal - elapsed);
+    if (aGapT) aGapRun();
+  }
+  toast('Espace entre deux sons : ' + fmtGap(sec), 1300);
+}
+$('#gapSel').addEventListener('change', () => {
+  const sel = $('#gapSel'); let val = sel.value;
+  if (val === 'other') {
+    const r = prompt('Espace entre deux sons, en minutes (ex. 8, 0,5 ou 1:30) :', String(+(gapSec / 60).toFixed(2)).replace('.', ','));
+    const s = parseGap(r);
+    if (s == null) { renderGap(); if (r != null && r.trim()) toast('Valeur non comprise', 1300); return; }
+    val = s;
+  }
+  setGap(+val); sel.blur();
+});
+$('#gapSel').addEventListener('keydown', e => e.stopPropagation());
 function renderSound() { const b = $('#bSound'); b.textContent = soundOff ? '♪ Lire son' : '♪ Pause son'; b.classList.toggle('off', soundOff); avol.value = aRel; }
 function toggleSound() { unlockAudio(); soundOff = !soundOff; renderSound(); aSync(); toast(soundOff ? 'Sons en pause — la vidéo continue' : 'Sons repris', 900); save(); }
 
@@ -802,7 +855,7 @@ goto.addEventListener('keydown', e => {
 let idleT = 0, lastPT = 'mouse', lastTap = 0, tapT = 0;
 function wake() {
   stage.classList.remove('idle'); clearTimeout(idleT);
-  idleT = setTimeout(() => { if (!v.paused && !dragging && document.activeElement !== goto) stage.classList.add('idle'); }, 3500);
+  idleT = setTimeout(() => { if (!v.paused && !dragging && document.activeElement !== goto && document.activeElement !== $('#gapSel')) stage.classList.add('idle'); }, 3500);
 }
 function toggleUI() { if (stage.classList.contains('idle')) wake(); else if (!v.paused) stage.classList.add('idle'); }
 stage.addEventListener('mousemove', () => { if (lastPT === 'mouse') wake(); });
@@ -974,7 +1027,7 @@ ico('#bPrev', 'prev'); ico('#bNext', 'next'); ico('#bList', 'list'); ico('#bFs',
 syncPlay();
 if (saved) { if (saved.rate) rate = saved.rate; soundOff = !!saved.soundOff; if (saved.list && matchMedia('(min-width:761px)').matches) side.classList.remove('hide'); }
 v.volume = START_VOLUME; v.muted = false;
-syncVol(); renderSound(); renderAff();
+syncVol(); renderSound(); renderAff(); renderGap();
 $('#bRate').textContent = fmtRate(rate);
 try { if (!auth) showConnect(); else browse(DEFAULT_BROWSE, { atStart: true }); } catch (e) { window.__mpErr && window.__mpErr(e.message); }
 })();
