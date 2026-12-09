@@ -107,7 +107,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
 <body>
 <div id="fatal" hidden></div>
 <script>
-window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.7 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
+window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.8 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
 window.addEventListener('error', function (e) { window.__mpErr((e.message || 'inconnue') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '')); });
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__mpErr('promesse : ' + ((r && r.message) || r)); });
 </script>
@@ -138,7 +138,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
           <button class="snd" id="bANext" title="Son suivant (Z)"></button>
           <button class="snd txt tog" id="bNoAff" title="Sans alphafrenchfit : retire ses sons de la lecture">ss aff</button>
           <button class="snd txt tog" id="bAff5" title="1 son sur 5 vient d'alphafrenchfit, les autres d'ailleurs">1/5</button>
-          <label class="gapb" id="bGap" title="Espace entre deux sons — le bouton « son suivant » passe l’attente"><span id="gapLbl">⏱︎ 8 min</span><select id="gapSel" aria-label="Espace entre deux sons"></select></label>
+          <label class="gapb" id="bGap" title="Espace entre deux sons — le bouton « son suivant » passe l’attente"><span id="gapLbl">⏱︎ 8 s</span><select id="gapSel" aria-label="Espace entre deux sons"></select></label>
         </div>
         <div class="grp">
           <button id="bPrev" title="Vidéo précédente (P)"></button>
@@ -158,7 +158,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
       <p class="msg" id="connectMsg"></p>
-      <p class="ver">v1.7</p>
+      <p class="ver">v1.8</p>
     </div>
 
     <div id="loading" class="ovl"><h1>Monplayer</h1><p id="loadingMsg">Démarrage…</p></div>
@@ -183,7 +183,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
       <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
       <button class="btn main" id="sClose">Fermer</button>
-      <p class="ver">Monplayer v1.7</p>
+      <p class="ver">Monplayer v1.8</p>
     </div>
 
     <div id="help" class="ovl" hidden>
@@ -215,7 +215,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
 const APP_KEY = 'dbjxary3krm5okt';               // clé publique de l'app Dropbox (pas un secret)
 const DEFAULT_FOLDER = '/_Px/docus/_sumofthebest';
 const AUDIO_DIR = '__audio';                       // sous-dossier des sons joués en parallèle
-const DEFAULT_GAP_S = 480;                         // espace par défaut entre deux sons (8 min), réglable avec le bouton ⏱
+const DEFAULT_GAP_S = 8;                           // espace par défaut entre deux sons (8 s), réglable avec le bouton ⏱
 const START_VOLUME = 0.5;
 const VEXT = /\.(mp4|m4v|mov|mkv|webm|avi)$/i;
 const AEXT = /\.(m4a|mp3|wav|aac|ogg|oga|caf|flac)$/i;
@@ -761,12 +761,12 @@ function aSync() {
     aGapHold();
   }
 }
-// ---------- Espace entre deux sons (8 min par défaut, réglable avec le bouton ⏱) ----------
-const GAP_PRESETS = [2, 30, 60, 120, 300, 480, 600, 900, 1200, 1800];
-let gapSec = DEFAULT_GAP_S; { const g = store.get('mp.gap'); if (g != null && isFinite(g) && g >= 0) gapSec = g; }
+// ---------- Espace entre deux sons (8 s par défaut, réglable avec le bouton ⏱) ----------
+const GAP_PRESETS = [0, 2, 4, 6, 8, 10, 15, 20, 30, 45, 60, 120, 300, 600];
+let gapSec = DEFAULT_GAP_S; { const g = store.get('mp.gapS'); if (g != null && isFinite(g) && g >= 0) gapSec = g; }
 let aGapLeft = 0, aGapTotal = 0, aGapDue = 0, aGapIv = 0;
 const fmtGap = s => s < 60 ? s + ' s' : (s % 60 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : (s / 60) + ' min');
-const fmtLeft = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const fmtLeft = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return t < 60 ? t + ' s' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 function aGapTick() { if (aGapT) $('#aname').textContent = '♪ prochain son dans ' + fmtLeft(aGapDue - Date.now()); }
 function aGapClear() { clearTimeout(aGapT); aGapT = 0; clearInterval(aGapIv); aGapIv = 0; aGapDue = 0; }
 function aGapRun() { // lance ou reprend l'attente restante (aGapLeft)
@@ -781,8 +781,8 @@ function parseGap(r) {
   if (r == null) return null;
   r = String(r).trim().toLowerCase().replace(',', '.'); let m;
   if ((m = r.match(/^(\d+):(\d{1,2})$/))) return Math.min(10800, +m[1] * 60 + +m[2]);
-  if ((m = r.match(/^(\d+(?:\.\d+)?)\s*s(ec)?$/))) return Math.min(10800, Math.round(+m[1]));
-  if ((m = r.match(/^(\d+(?:\.\d+)?)\s*(min|mn|m)?$/))) return Math.min(10800, Math.round(+m[1] * 60));
+  if ((m = r.match(/^(\d+(?:\.\d+)?)\s*(min|mn|m)$/))) return Math.min(10800, Math.round(+m[1] * 60));
+  if ((m = r.match(/^(\d+(?:\.\d+)?)\s*(s|sec)?$/))) return Math.min(10800, Math.round(+m[1]));
   return null;
 }
 function renderGap() {
@@ -794,7 +794,7 @@ function renderGap() {
 }
 function setGap(sec) {
   const elapsed = aGapTotal - (aGapT ? Math.max(0, aGapDue - Date.now()) : aGapLeft);
-  gapSec = sec; store.set('mp.gap', sec); renderGap();
+  gapSec = sec; store.set('mp.gapS', sec); renderGap();
   if (aGapT || (aPendingNext && aGapLeft > 0)) { // attente en cours : on garde le temps déjà écoulé
     aGapTotal = sec * 1000; aGapLeft = Math.max(0, aGapTotal - elapsed);
     if (aGapT) aGapRun();
@@ -804,7 +804,7 @@ function setGap(sec) {
 $('#gapSel').addEventListener('change', () => {
   const sel = $('#gapSel'); let val = sel.value;
   if (val === 'other') {
-    const r = prompt('Espace entre deux sons, en minutes (ex. 8, 0,5 ou 1:30) :', String(+(gapSec / 60).toFixed(2)).replace('.', ','));
+    const r = prompt('Espace entre deux sons, en secondes (ex. 8, 90 ou 1:30) :', String(gapSec));
     const s = parseGap(r);
     if (s == null) { renderGap(); if (r != null && r.trim()) toast('Valeur non comprise', 1300); return; }
     val = s;
