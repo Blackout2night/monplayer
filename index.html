@@ -47,6 +47,9 @@ button svg{width:24px;height:24px;fill:currentColor}
 button.big svg{width:34px;height:34px}
 button.txt{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 button.snd{color:var(--snd)}button.snd.off{color:var(--mut);text-decoration:line-through}
+button.fav{color:#ff3b5c;font-size:27px;font-weight:400}button.fav.on{color:#ff2d55;text-shadow:0 0 10px #ff2d5588}
+#title.fav::before{content:'♥ ';color:#ff2d55}
+.note{font-size:13px;color:var(--mut);max-width:520px;line-height:1.45}
 .gapb{position:relative;display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 8px;border-radius:10px;cursor:pointer;color:#9cc8ff;font-size:12.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.gapb:hover{background:#ffffff14}.gapb select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;-webkit-appearance:none;appearance:none}
 button.tog{font-size:12px;min-width:40px;padding:0 6px;opacity:.75}button.tog.on{opacity:1;background:#9cc8ff2e;box-shadow:inset 0 0 0 1px var(--snd)}
 #time{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;white-space:nowrap;padding:0 6px}
@@ -107,7 +110,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
 <body>
 <div id="fatal" hidden></div>
 <script>
-window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.8 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
+window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.9 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
 window.addEventListener('error', function (e) { window.__mpErr((e.message || 'inconnue') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '')); });
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__mpErr('promesse : ' + ((r && r.message) || r)); });
 </script>
@@ -146,6 +149,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
           <button class="big" id="bPlay" title="Lecture / pause (Espace)"></button>
           <button class="txt" id="bFwd" title="+10 s (→)">+10</button>
           <button id="bNext" title="Vidéo suivante (N)"></button>
+          <button class="fav" id="bFav" title="J’aime : ajouter à mes préférées (J)">♡</button>
         </div>
       </div>
     </div>
@@ -158,7 +162,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
       <p class="msg" id="connectMsg"></p>
-      <p class="ver">v1.8</p>
+      <p class="ver">v1.9</p>
     </div>
 
     <div id="loading" class="ovl"><h1>Monplayer</h1><p id="loadingMsg">Démarrage…</p></div>
@@ -179,11 +183,13 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <h1>Réglages</h1>
       <p>Dossier : <span id="sFolder" style="color:var(--txt)"></span></p>
       <p id="sStats"></p>
+      <p id="sFav"></p>
+      <div id="sFavHelp" class="note" hidden></div>
       <label><input type="checkbox" id="sub"> Inclure les sous-dossiers</label>
       <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
       <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
       <button class="btn main" id="sClose">Fermer</button>
-      <p class="ver">Monplayer v1.8</p>
+      <p class="ver">Monplayer v1.9</p>
     </div>
 
     <div id="help" class="ovl" hidden>
@@ -196,6 +202,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
         <tr><td><kbd>N</kbd> / <kbd>P</kbd></td><td>Vidéo suivante / précédente</td></tr>
         <tr><td><kbd>←</kbd> <kbd>→</kbd> (<kbd>⇧</kbd> : 60 s)</td><td>−10 s / +10 s</td></tr>
         <tr><td><kbd>0</kbd> … <kbd>9</kbd></td><td>Aller à 0 % … 90 %</td></tr>
+        <tr><td><kbd>J</kbd> ou ♡</td><td>J’aime / je n’aime plus (préférées revues plus souvent)</td></tr>
         <tr><td><kbd>S</kbd> · <kbd>A</kbd> / <kbd>Z</kbd></td><td>Pause son · son précédent / suivant</td></tr>
         <tr><td><kbd>M</kbd> · <kbd>F</kbd> · <kbd>L</kbd> · <kbd>R</kbd></td><td>Muet · plein écran · liste · re-mélanger</td></tr>
       </table>
@@ -345,7 +352,7 @@ $('#codeOk').onclick = async () => {
   const code = $('#code').value.trim(), m = $('#connectMsg');
   if (!code) { m.textContent = 'Colle d’abord le code donné par Dropbox.'; m.className = 'msg err'; return; }
   $('#codeOk').disabled = true; m.textContent = 'Connexion…'; m.className = 'msg';
-  try { await exchangeCode(code); $('#code').value = ''; browse(DEFAULT_BROWSE, { atStart: true }); }
+  try { await exchangeCode(code); $('#code').value = ''; browse(DEFAULT_BROWSE, { atStart: true }); syncPrefs(); }
   catch (e) { m.textContent = e.message; m.className = 'msg err'; }
   finally { $('#codeOk').disabled = false; }
 };
@@ -489,17 +496,16 @@ function buildPool() {
 }
 function shuffled(n) { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function newOrder(keepPath) {
-  order = shuffled(items.length); pos = 0;
-  if (keepPath) { const k = items.findIndex(x => x.p === keepPath); if (k >= 0) { order.splice(order.indexOf(k), 1); order.unshift(k); } }
+  order = buildOrder(); pos = 0;
+  if (keepPath) { const k = items.findIndex(x => x.p === keepPath); if (k >= 0) { const j = order.indexOf(k); if (j >= 0) order.splice(j, 1); order.unshift(k); } }
   renderList();
 }
-function restoreOrder(paths, p) {
-  const idx = new Map(items.map((x, i) => [x.p, i])), seen = new Set();
-  order = [];
-  for (const q of paths || []) { const i = idx.get(q); if (i !== undefined && !seen.has(i)) { order.push(i); seen.add(i); } }
-  order.push(...shuffled(items.length).filter(i => !seen.has(i)));
-  pos = Math.max(0, order.findIndex(i => items[i].p === (paths || [])[p]));
-  renderList();
+function restoreOrder(paths, p) { // reprise du tour en cours (les préférées peuvent y figurer plusieurs fois)
+  const idx = new Map(items.map((x, i) => [x.p, i]));
+  order = []; let np = 0;
+  (paths || []).forEach((q, j) => { const i = idx.get(q); if (i === undefined) return; if (j === p) np = order.length; order.push(i); });
+  if (!order.length) { order = buildOrder(); np = 0; }
+  pos = np; renderList();
 }
 function renderList() {
   const q = $('#q').value.trim().toLowerCase(), frag = document.createDocumentFragment();
@@ -511,7 +517,7 @@ function renderList() {
     if (bad.has(it.p)) li.className = 'bad';
     li.innerHTML = '<span class="n"></span><span class="t"></span>';
     li.firstChild.textContent = k + 1;
-    li.lastChild.textContent = (it.d ? it.d + ' / ' : '') + it.name;
+    li.lastChild.textContent = (isFav(it) ? '♥ ' : '') + (it.d ? it.d + ' / ' : '') + it.name;
     frag.appendChild(li);
   });
   list.textContent = ''; list.appendChild(frag);
@@ -523,7 +529,163 @@ function markCur() {
   if (li) { li.classList.add('cur'); if (!side.classList.contains('hide')) li.scrollIntoView({ block: 'nearest' }); }
 }
 function markBad(p) { for (const li of list.children) if (li.title === p) li.classList.add('bad'); }
-const statsText = () => items.length + ' vidéo' + (items.length > 1 ? 's' : '') + (dupes ? ' · ' + dupes + ' doublon' + (dupes > 1 ? 's' : '') + ' ignoré' + (dupes > 1 ? 's' : '') : '') + (AUDIO.length ? ' · ' + AUDIO.length + ' sons' : '') + (bad.size ? ' · ' + bad.size + ' illisible' + (bad.size > 1 ? 's' : '') : '');
+const statsText = () => items.length + ' vidéo' + (items.length > 1 ? 's' : '') + (dupes ? ' · ' + dupes + ' doublon' + (dupes > 1 ? 's' : '') + ' ignoré' + (dupes > 1 ? 's' : '') : '') + (AUDIO.length ? ' · ' + AUDIO.length + ' sons' : '') + (bad.size ? ' · ' + bad.size + ' illisible' + (bad.size > 1 ? 's' : '') : '') + (favCount() ? ' · ♥ ' + favCount() + ' préférée' + (favCount() > 1 ? 's' : '') : '');
+
+// ---------- Vidéos préférées ♥ : fichier __mespreferences.json dans Dropbox (partagé Mac / iPhone / iPad) ----------
+const PREFS_PATH = '/_Px/docus/_sumofthebest/__mespreferences.json';
+const FAV_MAX_SHARE = 0.4;  // au plus 40 % des vidéos lues sont des préférées : règle prioritaire
+const FAV_HOUR_COVER = 0.5; // viser au moins la moitié des préférées revues en 1 h
+const FAV_BOOST = 2;        // une préférée revient au moins 2 fois plus souvent qu'une autre vidéo
+const P = { likes: {}, removed: {} }; // clé 's' + taille → { n: nom du fichier, c: chemin, t: date (ms) }
+{ const s = store.get('mp.prefs'); if (s && s.likes) { P.likes = s.likes; P.removed = s.removed || {}; } }
+let prefsDirty = !!store.get('mp.prefsDirty'), prefsState = 'local', prefsSyncT = 0, prefsBusy = null, scopeWarned = false;
+let favSeen = store.get('mp.favSeen') || {};             // dernière fois qu'une préférée a été vue (rotation)
+let avgWatch = +store.get('mp.avgWatch') || 120;          // secondes regardées par vidéo en moyenne (vidéos lues par heure)
+let watchAcc = 0, watchTU = 0, seenMarked = false;
+const favKey = it => (it && it.s > 0) ? 's' + it.s : null;  // même taille au octet près = même vidéo (copies comprises)
+const isFav = it => { const k = favKey(it); return !!(k && P.likes[k]); };
+const favCount = () => items.reduce((n, it) => n + (isFav(it) ? 1 : 0), 0);
+const prefsSig = p => JSON.stringify([Object.keys(p.likes).sort().map(k => [k, p.likes[k].t]), Object.keys(p.removed).sort().map(k => [k, p.removed[k].t])]);
+function savePrefsLocal() { store.set('mp.prefs', P); store.set('mp.prefsDirty', prefsDirty); }
+function prefsToFile() {
+  const iso = t => new Date(t).toISOString();
+  const by = o => Object.entries(o).sort((a, b) => b[1].t - a[1].t);
+  return JSON.stringify({
+    app: 'Monplayer',
+    info: 'Vidéos préférées (♥). « retirees » = retirées des préférées (pas un rejet), gardées pour synchroniser les appareils.',
+    maj: new Date().toISOString(),
+    aimees: by(P.likes).map(([k, x]) => ({ nom: x.n, taille: +k.slice(1), chemin: x.c, le: iso(x.t) })),
+    retirees: by(P.removed).map(([k, x]) => ({ nom: x.n, taille: +k.slice(1), le: iso(x.t) }))
+  }, null, 1);
+}
+function prefsFromFile(j) {
+  const o = { likes: {}, removed: {} };
+  for (const x of (j && j.aimees) || []) if (x && x.taille > 0) o.likes['s' + x.taille] = { n: x.nom || '', c: x.chemin || '', t: Date.parse(x.le) || 0 };
+  for (const x of (j && j.retirees) || []) if (x && x.taille > 0) o.removed['s' + x.taille] = { n: x.nom || '', t: Date.parse(x.le) || 0 };
+  return o;
+}
+function mergePrefs(a, b) { // pour chaque vidéo, le choix le plus récent l'emporte (aimée ou retirée)
+  const out = { likes: {}, removed: {} };
+  const keys = new Set([a.likes, a.removed, b.likes, b.removed].flatMap(Object.keys));
+  for (const k of keys) {
+    const c = [['l', a.likes[k]], ['r', a.removed[k]], ['l', b.likes[k]], ['r', b.removed[k]]].filter(x => x[1]).sort((x, y) => y[1].t - x[1].t);
+    (c[0][0] === 'l' ? out.likes : out.removed)[k] = c[0][1];
+  }
+  return out;
+}
+async function dbxFile(ep, arg, text) { // lit / écrit un petit fichier texte dans Dropbox → { status, text }
+  let force = false;
+  for (let i = 0; i < 3; i++) {
+    const t = await token(force);
+    const h = { Authorization: 'Bearer ' + t, 'Dropbox-API-Arg': asciiJson(arg) };
+    if (text != null) h['Content-Type'] = 'application/octet-stream';
+    let r;
+    try { r = await fetch('https://content.dropboxapi.com/2/files/' + ep, { method: 'POST', headers: h, body: text != null ? new TextEncoder().encode(text) : undefined }); }
+    catch (e) { throw new Error('Pas de connexion Internet'); }
+    const body = await r.text();
+    if (r.status === 401) { if (/missing_scope/.test(body)) { const e = new Error('Écriture non autorisée'); e.scope = true; throw e; } force = true; continue; }
+    if (r.status === 429) { await sleep(2000); continue; }
+    return { status: r.status, text: body };
+  }
+  throw new Error('Dropbox ne répond pas');
+}
+function syncPrefs() {
+  if (prefsBusy) return prefsBusy;
+  prefsBusy = (async () => {
+    try {
+      const d = await dbxFile('download', { path: PREFS_PATH });
+      let remote = { likes: {}, removed: {} };
+      if (d.status === 200) { try { remote = prefsFromFile(JSON.parse(d.text)); } catch (e) {} }
+      else if (d.status !== 409) throw new Error('lecture ' + d.status);
+      const m = mergePrefs(P, remote), changed = prefsSig(m) !== prefsSig(P);
+      P.likes = m.likes; P.removed = m.removed;
+      if (prefsSig(m) !== prefsSig(remote)) {
+        const u = await dbxFile('upload', { path: PREFS_PATH, mode: 'overwrite', mute: true }, prefsToFile());
+        if (u.status !== 200) { const e = new Error('écriture ' + u.status); e.scope = /missing_scope|insufficient|not_permitted/.test(u.text); throw e; }
+      }
+      prefsDirty = false; prefsState = 'ok'; savePrefsLocal();
+      if (changed) onFavsChanged();
+    } catch (e) {
+      prefsState = e.scope ? 'scope' : (e.auth ? 'auth' : 'err'); savePrefsLocal();
+      if (prefsDirty && !scopeWarned && (e.scope || e.auth)) { scopeWarned = true; toast(FAV_LOCAL_MSG[prefsState], 4500); }
+    } finally { prefsBusy = null; renderFavState(); }
+  })();
+  return prefsBusy;
+}
+function toggleFav() {
+  const it = cur(), k = favKey(it); if (!k) return;
+  const now = Date.now(), file = it.p.split('/').pop();
+  if (P.likes[k]) { delete P.likes[k]; P.removed[k] = { n: file, t: now }; toast('Retirée de tes préférées', 1100); }
+  else { P.likes[k] = { n: file, c: favPath(it), t: now }; delete P.removed[k]; favSeen[k] = now; store.set('mp.favSeen', favSeen); toast('♥ Ajoutée à tes préférées', 1100); }
+  prefsDirty = true; savePrefsLocal(); onFavsChanged();
+  clearTimeout(prefsSyncT); prefsSyncT = setTimeout(syncPrefs, 1200);
+}
+// Part des préférées dans la lecture : assez pour en revoir la moitié en 1 h, chacune au moins 2× plus souvent
+// qu'une autre vidéo, mais jamais plus de 40 % (règle prioritaire).
+function favShare(F, N) {
+  if (!F) return 0; if (!N) return 1;
+  const perHour = Math.max(6, 3600 / Math.max(15, avgWatch));
+  return Math.min(FAV_MAX_SHARE, Math.max(FAV_HOUR_COVER * F / perHour, FAV_BOOST * F / (FAV_BOOST * F + N)));
+}
+function favRotation(fav, n) { // les préférées vues le moins récemment d'abord, puis tours mélangés : jamais toujours les mêmes
+  const out = [];
+  let round = fav.map(i => [i, (favSeen[favKey(items[i])] || 0) + Math.random() * 20 * 60e3]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  while (out.length < n) {
+    for (const i of round) { if (out.length >= n) break; if (fav.length > 1 && out[out.length - 1] === i) continue; out.push(i); }
+    round = shuffled(fav.length).map(j => fav[j]);
+  }
+  return out;
+}
+function buildOrder(exclude) { // ordre d'un tour : toutes les autres vidéos une fois, préférées intercalées régulièrement
+  const fav = [], oth = [];
+  items.forEach((it, i) => (isFav(it) ? fav : oth).push(i));
+  let rest = exclude ? oth.filter(i => !exclude.has(i)) : oth;
+  if (rest.length < Math.min(10, oth.length)) rest = oth; // fin de tour : on repart sur toutes les vidéos
+  const o = shuffled(rest.length).map(j => rest[j]);
+  if (!fav.length) return o;
+  if (!o.length) return favRotation(fav, fav.length);
+  const share = favShare(fav.length, oth.length);
+  const nFav = Math.max(1, Math.round(o.length * share / (1 - share)));
+  const fs = favRotation(fav, nFav), s = nFav / (o.length + nFav), out = [];
+  let acc = Math.random(), a = 0, b = 0;
+  while (a < o.length || b < fs.length) { acc += s; if (b < fs.length && (acc >= 1 || a >= o.length)) { out.push(fs[b++]); acc -= 1; } else out.push(o[a++]); }
+  return out;
+}
+function onFavsChanged() {
+  if (!items.length) return;
+  if (!started) newOrder();
+  else { const done = order.slice(0, pos + 1); order = done.concat(buildOrder(new Set(done))); renderList(); $('#counter').textContent = (pos + 1) + ' / ' + order.length; }
+  renderFav(); renderFavState();
+}
+function renderFav() {
+  const on = isFav(cur()), b = $('#bFav');
+  b.textContent = on ? '♥' : '♡'; b.classList.toggle('on', on);
+  b.title = (on ? 'Je n’aime plus : retirer de mes préférées' : 'J’aime : ajouter à mes préférées') + ' (J)';
+  $('#title').classList.toggle('fav', on);
+}
+function trackWatch() { // temps réellement regardé (vidéos par heure) et rotation des préférées
+  const now = Date.now();
+  if (!v.paused && watchTU) watchAcc += Math.min(1.5, (now - watchTU) / 1000);
+  watchTU = now;
+  if (!seenMarked && watchAcc > 5 && isFav(cur())) { seenMarked = true; favSeen[favKey(cur())] = now; store.set('mp.favSeen', favSeen); }
+}
+function endWatch() {
+  if (watchAcc > 3) { avgWatch = Math.round(Math.min(1800, Math.max(15, 0.85 * avgWatch + 0.15 * watchAcc))); store.set('mp.avgWatch', avgWatch); }
+  watchAcc = 0; watchTU = 0; seenMarked = false;
+}
+v.addEventListener('timeupdate', trackWatch);
+const favPath = it => (folder || '') + '/' + it.p;
+const FAV_LOCAL_MSG = {
+  scope: '♥ gardé sur cet appareil : Dropbox n’autorise pas encore l’écriture du fichier de préférences (voir Réglages)',
+  auth: '♥ gardé sur cet appareil : reconnecte Dropbox pour le fichier de préférences'
+};
+function renderFavState() {
+  const n = Object.keys(P.likes).length, el = $('#sFav'), help = $('#sFavHelp');
+  if (!el) return;
+  el.textContent = '♥ ' + n + ' préférée' + (n > 1 ? 's' : '') + ' · ' + ({ ok: 'fichier __mespreferences.json à jour dans _sumofthebest', scope: 'gardées sur cet appareil (écriture Dropbox non autorisée)', auth: 'gardées sur cet appareil : reconnecte Dropbox', err: 'gardées sur cet appareil, synchro Dropbox impossible pour l’instant' }[prefsState] || 'synchro avec Dropbox en cours…');
+  help.hidden = prefsState !== 'scope';
+  help.textContent = 'Pour enregistrer le fichier de préférences : sur dropbox.com/developers/apps → ton app → onglet Permissions, coche « files.content.write » puis « Submit » ; reviens ici, « Déconnecter Dropbox » et reconnecte-toi.';
+}
 
 // ---------- Lecture vidéo (liens temporaires Dropbox, 4 h) ----------
 let started = false, pendingSeek = 0, dir = 1, errRun = 0, slowT = 0, seq = 0, retried = false, lastT = 0, loadingSrc = false, dragging = false, lastSave = 0;
@@ -540,10 +702,11 @@ function play(i, t) {
   if (!order.length) return;
   if (i >= order.length) { newOrder(); i = 0; toast('Nouveau tour — re-mélangé'); }
   if (i < 0) i = order.length - 1;
+  endWatch();
   pos = i;
   const it = cur(), my = ++seq;
   clearTimeout(slowT);
-  $('#title').textContent = it.name;
+  $('#title').textContent = it.name; renderFav();
   $('#counter').textContent = (pos + 1) + ' / ' + order.length;
   document.title = it.name;
   if ('mediaSession' in navigator && window.MediaMetadata) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: it.name, artist: 'Monplayer' }); } catch (e) {} }
@@ -882,7 +1045,7 @@ function toggleFs() {
 if (!canFs || isStandalone()) $('#bFs').style.display = 'none';
 function toggleList() { side.classList.toggle('hide'); markCur(); save(); }
 
-$('#bPrev').onclick = prev; $('#bNext').onclick = next; $('#bPlay').onclick = togglePlay;
+$('#bPrev').onclick = prev; $('#bNext').onclick = next; $('#bPlay').onclick = togglePlay; $('#bFav').onclick = () => { if (started) toggleFav(); };
 $('#bBack').onclick = () => skip(-10); $('#bFwd').onclick = () => skip(10);
 $('#bRate').onclick = e => stepRate(e.shiftKey ? -1 : 1);
 $('#bFs').onclick = toggleFs; $('#bList').onclick = toggleList; $('#sideClose').onclick = toggleList;
@@ -896,7 +1059,7 @@ document.addEventListener('pointerup', () => { const a = document.activeElement;
 // ---------- Réglages ----------
 $('#bSet').onclick = () => {
   $('#sFolder').textContent = folder || 'racine';
-  $('#sStats').textContent = statsText();
+  $('#sStats').textContent = statsText(); renderFavState();
   $('#sub').checked = opts.sub;
   if (started) v.pause();
   show('#settings');
@@ -951,6 +1114,7 @@ document.addEventListener('keydown', e => {
     case 'l': case 'L': toggleList(); break;
     case 'r': case 'R': reshuffle(); break;
     case 'g': case 'G': wake(); goto.focus(); break;
+    case 'j': case 'J': toggleFav(); break;
     default:
       if (/^[0-9]$/.test(k) && v.duration) { seekTo(v.duration * (+k) / 10); toast(k + '0 %  →  ' + fmt(v.duration * (+k) / 10), 700); }
       else done = false;
@@ -979,7 +1143,8 @@ function save() {
   store.set(stateKey(folder), { folder, list: !side.classList.contains('hide'), order: order.map(i => items[i].p), pos, t: pendingSeek || v.currentTime || 0, rate, soundOff, aRel });
 }
 window.addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+let lastPrefsSync = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else if (auth && Date.now() - lastPrefsSync > 60e3) { lastPrefsSync = Date.now(); syncPrefs(); } });
 
 // ---------- Écran de démarrage ----------
 function mkBtn(parent, label, sub, cls, fn) {
@@ -1029,7 +1194,7 @@ if (saved) { if (saved.rate) rate = saved.rate; soundOff = !!saved.soundOff; if 
 v.volume = START_VOLUME; v.muted = false;
 syncVol(); renderSound(); renderAff(); renderGap();
 $('#bRate').textContent = fmtRate(rate);
-try { if (!auth) showConnect(); else browse(DEFAULT_BROWSE, { atStart: true }); } catch (e) { window.__mpErr && window.__mpErr(e.message); }
+try { if (!auth) showConnect(); else { browse(DEFAULT_BROWSE, { atStart: true }); lastPrefsSync = Date.now(); syncPrefs(); } } catch (e) { window.__mpErr && window.__mpErr(e.message); }
 })();
 </script>
 </body>
