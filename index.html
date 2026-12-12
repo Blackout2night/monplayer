@@ -55,7 +55,7 @@ button.fav{color:#ff3b5c;font-size:27px;font-weight:400}button.fav.on{color:#ff2
 button.tog{font-size:12px;min-width:40px;padding:0 6px;opacity:.75}button.tog.on{opacity:1;background:#9cc8ff2e;box-shadow:inset 0 0 0 1px var(--snd)}
 #time{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;white-space:nowrap;padding:0 6px}
 input[type=range]{accent-color:var(--acc);width:86px;height:44px;margin:0 4px}
-@media(max-width:420px){input[type=range]{width:64px}#goto{width:72px}}
+@media(max-width:420px){input[type=range]{width:56px}#goto{width:72px}#bar button{min-width:38px;padding:0 4px}#vidGrp{flex-wrap:wrap;justify-content:center}}
 #avol{accent-color:var(--snd)}
 #goto{width:88px;height:36px;background:#ffffff14;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:0 8px;font:inherit;font-size:16px;font-variant-numeric:tabular-nums;-webkit-user-select:text;user-select:text}
 #goto.err{border-color:#e5484d}
@@ -111,7 +111,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
 <body>
 <div id="fatal" hidden></div>
 <script>
-window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.11 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
+window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.12 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
 window.addEventListener('error', function (e) { window.__mpErr((e.message || 'inconnue') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '')); });
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__mpErr('promesse : ' + ((r && r.message) || r)); });
 </script>
@@ -127,9 +127,6 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
         <span id="time">0:00 / 0:00</span>
         <input id="goto" placeholder="aller à…" inputmode="decimal" autocomplete="off" title="Ex. 12:30 (ou 12,30), 1:02:00, 90, 50 % — puis Entrée">
         <span class="sp"></span>
-        <span class="wide"><button class="txt" id="bRate" title="Vitesse">1×</button></span>
-        <button id="bMute" title="Couper / remettre le son (M)"></button>
-        <input id="vol" type="range" min="0" max="1" step="0.01" value="0.5" title="Volume général : vidéo + sons">
         <input id="avol" type="range" min="0" max="1" step="0.01" value="1" title="Volume des sons">
         <button id="bFs" title="Plein écran (F)"></button>
         <button id="bList" title="Liste (L)"></button>
@@ -144,13 +141,16 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
           <button class="snd txt tog" id="bAff5" title="1 son sur 5 vient d'alphafrenchfit, les autres d'ailleurs">1/5</button>
           <label class="gapb" id="bGap" title="Espace entre deux sons — le bouton « son suivant » passe l’attente"><span id="gapLbl">⏱︎ 8 s</span><select id="gapSel" aria-label="Espace entre deux sons"></select></label>
         </div>
-        <div class="grp">
+        <div class="grp" id="vidGrp">
+          <button id="bMute" title="Couper / remettre le son (M)"></button>
+          <input id="vol" type="range" min="0" max="1" step="0.01" value="0.5" title="Volume général : vidéo + sons">
+          <button class="fav" id="bFav" title="J’aime : ajouter à mes préférées (J)">♡</button>
           <button id="bPrev" title="Vidéo précédente (P)"></button>
           <button class="txt" id="bBack" title="−10 s (←)">−10</button>
           <button class="big" id="bPlay" title="Lecture / pause (Espace)"></button>
           <button class="txt" id="bFwd" title="+10 s (→)">+10</button>
           <button id="bNext" title="Vidéo suivante (N)"></button>
-          <button class="fav" id="bFav" title="J’aime : ajouter à mes préférées (J)">♡</button>
+          <span class="wide"><button class="txt" id="bRate" title="Vitesse">1×</button></span>
         </div>
       </div>
     </div>
@@ -163,7 +163,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
       <p class="msg" id="connectMsg"></p>
-      <p class="ver">v1.11</p>
+      <p class="ver">v1.12</p>
     </div>
 
     <div id="loading" class="ovl"><h1>Monplayer</h1><p id="loadingMsg">Démarrage…</p></div>
@@ -190,7 +190,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
       <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
       <button class="btn main" id="sClose">Fermer</button>
-      <p class="ver">Monplayer v1.11</p>
+      <p class="ver">Monplayer v1.12</p>
     </div>
 
     <div id="help" class="ovl" hidden>
