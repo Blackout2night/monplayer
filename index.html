@@ -45,6 +45,7 @@ button:active{background:#ffffff22}
 @media(hover:hover){button:hover{background:#ffffff1a}}
 button svg{width:24px;height:24px;fill:currentColor}
 button.big svg{width:34px;height:34px}
+button#bPrev,button#bNext{color:var(--acc)}
 button.txt{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 button.snd{color:var(--snd)}button.snd.off{color:var(--mut);text-decoration:line-through}
 button.fav{color:#ff3b5c;font-size:27px;font-weight:400}button.fav.on{color:#ff2d55;text-shadow:0 0 10px #ff2d5588}
@@ -110,7 +111,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid #ffffff
 <body>
 <div id="fatal" hidden></div>
 <script>
-window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.10 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
+window.__mpErr = function (m) { var d = document.getElementById('fatal'); if (!d) return; d.hidden = false; d.textContent = 'Monplayer v1.11 · erreur : ' + m + ' — fais une capture d’écran pour Claude.'; };
 window.addEventListener('error', function (e) { window.__mpErr((e.message || 'inconnue') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '')); });
 window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__mpErr('promesse : ' + ((r && r.message) || r)); });
 </script>
@@ -162,7 +163,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <input class="f" id="code" placeholder="2 · Colle le code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="btns"><button class="btn" id="codePaste">Coller</button><button class="btn main" id="codeOk">Valider</button></div>
       <p class="msg" id="connectMsg"></p>
-      <p class="ver">v1.10</p>
+      <p class="ver">v1.11</p>
     </div>
 
     <div id="loading" class="ovl"><h1>Monplayer</h1><p id="loadingMsg">Démarrage…</p></div>
@@ -189,7 +190,7 @@ window.addEventListener('unhandledrejection', function (e) { var r = e.reason; w
       <div class="btns"><button class="btn" id="sRefresh">Relire le dossier</button><button class="btn" id="sChange">Changer de dossier</button></div>
       <div class="btns"><button class="btn" id="sHelp">Gestes et raccourcis</button><button class="btn" id="sLogout">Déconnecter Dropbox</button></div>
       <button class="btn main" id="sClose">Fermer</button>
-      <p class="ver">Monplayer v1.10</p>
+      <p class="ver">Monplayer v1.11</p>
     </div>
 
     <div id="help" class="ovl" hidden>
